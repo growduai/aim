@@ -26,6 +26,17 @@ FONTS_DIR = ASSETS_DIR / "fonts"
 #: 规范文档（`aim/specs/`）。
 SPECS_DIR = AIM_ROOT / "specs"
 
+#: 规则（`aim/rules/`）——**规则是数据，不是代码**。
+#:
+#: 住在这儿的是「契约的形状」这类**机器读**的规则：
+#: 下游（别的仓）只**读**这些文件，不 import 本仓的模块——
+#: 缝是**文件**。规则只有一份，读取器各归各层。
+RULES_DIR = AIM_ROOT / "rules"
+
+#: `model.json` 的形状规则（`aim/rules/model-schema.json`）——
+#: **形状版本号在这里**。
+MODEL_SCHEMA_FILE = RULES_DIR / "model-schema.json"
+
 #: 脚本（`aim/scripts/`）。
 SCRIPTS_DIR = AIM_ROOT / "scripts"
 

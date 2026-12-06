@@ -74,6 +74,7 @@ models/<slug>/model.json          ← 这个人（唯一契约）
 | `scripts/build_model.py` | 把确认结果归一化并写成 `model.json`（**校验通过才写**） |
 | `scripts/doctor.py` | 体检：这个人的契约与素材齐不齐（**只报告，不改**） |
 | `specs/` | 线内规格：平台契约、形象规范、音色规范、品牌片规范、人格规范 |
+| `rules/` | **规则（机器读的那一半）**：`model-schema.json`——`model.json` 的形状版本号。**下游读同一份**（缝是文件，不是 import） |
 | `tests/` | 本仓的守卫：模型形状、字体出处与缺字、眼镜规格、人格、品牌片、**换人回归**、**不写死人** |
 | `assets/fonts/` | **内置字体子集**（跨机决定版式，入库）+ 出处台账 `SOURCE.json` |
 
@@ -83,7 +84,7 @@ models/<slug>/model.json          ← 这个人（唯一契约）
 
 | 段 | 管什么 | 可空？ |
 | --- | --- | --- |
-| `schema` | 形状版本号——形状变了就涨 | 否 |
+| `schema` | 形状版本号——形状变了就涨（**版本号在 `rules/model-schema.json`**） | 否 |
 | `person` | 这个人的标识（= 目录名） | 否 |
 | `identity` | 站名 / 角色 / 定位 / 受众 / 禁忌 / 系列感 | 可空 |
 | `voice` | 音色 id、pitch、speed、emotion、实测特征、多音字替换表 | `voice_id` 不可空 |

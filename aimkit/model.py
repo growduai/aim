@@ -24,14 +24,6 @@ from pathlib import Path
 
 from . import paths
 
-#: 形状版本号。字段变了一定要涨。
-#:
-#: **2** 增加了 `look_spec`（眼镜规格与配色）与 `brand.backgrounds`
-#: （品牌片背景 prompt）——这两样原来写死在生成脚本里，换人就换不掉。
-#: **3** 增加了 `brand.colors`（品牌片底板的深色 / 浅色）——
-#: 它们原来也是写死在 `render_brand.py` 里的两行常量。
-SCHEMA_VERSION = 3
-
 #: 环境变量：指向 `model.json`（CI 与换人时用）。
 MODEL_ENV = "AIM_MODEL"
 
@@ -44,6 +36,52 @@ class ModelError(Exception):
     - 契约坏了（这里）：**报错退出**，不降级。
     - 素材文件不在：不是错误，**降级**（`doctor` 单独报）。
     """
+
+
+def 读形状版本(路径: Path | None = None) -> int:
+    """读 `model.json` 的形状版本号——**规则只有一份**。
+
+    规则住在 `rules/model-schema.json`（路径从 `paths` 拿）。
+    **规则是数据，不是代码**：下游（别的仓）只**读**这个文件，
+    不 import 本仓的模块——缝是**文件**。
+
+    **为什么不能两边各写死一个号**：aim 涨了版本，下游那份读取器
+    不跟着涨，下游读到的就是「比它认识的旧」→ 报错退出（那是对的），
+    但**根因在上游这一头**，报错却落在下游——两边各写死一个号，
+    谁都不觉得自己该改。
+
+    `路径` 给别的路径用（测试要拿一份**别的**规则文件来证明
+    「读的是文件、不是写死的数」）。缺省就是仓里那一份。
+    """
+    目标 = Path(路径) if 路径 is not None else paths.MODEL_SCHEMA_FILE
+    try:
+        原文 = 目标.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ModelError(f"读不到 model.json 的形状规则：{目标}（{exc}）") from exc
+    try:
+        数据 = json.loads(原文)
+    except json.JSONDecodeError as exc:
+        raise ModelError(
+            f"model.json 的形状规则不是合法的 JSON：{目标}（{exc}）") from exc
+    if not isinstance(数据, dict):
+        raise ModelError(f"model.json 的形状规则不是一个对象：{目标}")
+    版本 = 数据.get("version")
+    if not isinstance(版本, int) or isinstance(版本, bool) or 版本 < 1:
+        raise ModelError(
+            f"model.json 的形状规则缺 `version`，或它不是一个正整数：{目标}")
+    return 版本
+
+
+#: 形状版本号。字段变了一定要涨。
+#:
+#: **从规则文件来**（`rules/model-schema.json`）——不是写死的数：
+#: 下游也读**同一份**，两边不用各记一个号。
+#:
+#: **2** 增加了 `look_spec`（眼镜规格与配色）与 `brand.backgrounds`
+#: （品牌片背景 prompt）——这两样原来写死在生成脚本里，换人就换不掉。
+#: **3** 增加了 `brand.colors`（品牌片底板的深色 / 浅色）——
+#: 它们原来也是写死在 `render_brand.py` 里的两行常量。
+SCHEMA_VERSION = 读形状版本()
 
 
 @dataclass(frozen=True)
