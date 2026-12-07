@@ -64,8 +64,6 @@ COMMANDS: tuple[Command, ...] = (
             "生成品牌片用的两张 AI 背景（含语义验收）"),
     Command("brand render", "scripts/brand/render_brand.py",
             "渲染品牌片头 / 片尾（2.833s，1920×1080）"),
-    Command("brand fix-plates", "scripts/brand/fix_plates.py",
-            "修复底板里被 16:9 裁断的文字（真实字体重排）"),
     Command("brand audio", "scripts/brand/make_audio_brand.py",
             "按配乐窗口切曲混音，产出成品音轨"),
     Command("voice measure", "scripts/voice/measure_voice.py",

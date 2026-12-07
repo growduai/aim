@@ -11,7 +11,7 @@
 **CI 那一列是 2026-12-07 实测的**（Linux / Python 3.11，仓里没有素材）。
 「本机·素材齐」那一列是**算出来的**，不是新测的：把 CI 口径下跳过的 19 条
 全当会跑（每一条 skip 都只是「这个文件在不在」那几问），
-即 `195 + 19 = 214`——**本机这一列自 2026-11-27 起没有重新实测过**
+即 `193 + 19 = 212`——**本机这一列自 2026-11-27 起没有重新实测过**
 （重新实测要联网、要消耗生成额度）。
 
 **两套数字**：**本机**跑 `./aim assets build` 把素材生成到本地之后，
@@ -20,7 +20,7 @@
 
 | # | 命令 | 跑的是什么 | Expected（本机·素材齐） | Expected（CI·无素材） |
 | --- | --- | --- | --- | --- |
-| 1 | `python3 -m pytest tests/ -q` | **全套**：模型形状、字体、形象、人格、品牌片、素材入库、**通用性** | **214 passed / 0 skipped** | **195 passed / 19 skipped** |
+| 1 | `python3 -m pytest tests/ -q` | **全套**：模型形状、字体、形象、人格、品牌片、素材入库、**通用性** | **212 passed / 0 skipped** | **193 passed / 19 skipped** |
 | 2 | `python3 -m pytest tests/test_model.py -q` | 模型契约：形状校验、相对路径基准、`schema` 涨版、**不猜用哪个人**、底板配色 | 20 passed | 20 passed |
 | 3 | `python3 -m pytest tests/test_build_model.py -q` | 收拢确认结论：保留原值、不编身份、坏形状不写、**核心流程（草稿 → model）走通**、**仓里那份实例是工具产出的** | 11 passed | 11 passed |
 | 4 | `python3 -m pytest tests/test_fonts.py -q` | 字体解析：族名解析、缺字探针、hinting 关掉 | 7 passed | 7 passed |
@@ -36,7 +36,7 @@
 | 14 | `python3 -m pytest tests/test_stamp_badge.py -q` | 印章徽章：素材在不在、规格对不对、**盖不上要报错** | 17 passed | 14 passed / 3 skipped |
 | 15 | `python3 -m pytest tests/test_no_hardcoded_person.py -q` | **通用性**：代码里不许写死任何一个人（从模型反推） | 2 passed | 2 passed |
 | 16 | `python3 -m pytest tests/test_person_swap.py -q` | **通用性**：换一个完全不同的人，整套流程必须跑得通 | 7 passed | 7 passed |
-| 17 | `python3 -m pytest tests/test_cli.py -q` | **入口**：每条脚本都要会答 `--help`；**每条入口脚本都得进命令表**；**`./aim` 得有可执行位**（git 记 100755） | 39 passed | 39 passed |
+| 17 | `python3 -m pytest tests/test_cli.py -q` | **入口**：每条脚本都要会答 `--help`；**每条入口脚本都得进命令表**；**`./aim` 得有可执行位**（git 记 100755）。条数跟**带 `__main__` 的脚本数**与**命令表条数**一起变（2026-12-07 摘掉 `brand fix-plates` 那条死命令后是 37） | 37 passed | 37 passed |
 | 18 | `python3 -m pytest tests/test_docs.py -q` | **文档**：仓内相对链接不许断；教程不许没了 | 10 passed | 10 passed |
 | 19 | `python3 -m pytest tests/test_assets_build.py -q` | **素材回路**：步序、链跟 CLI 同一套实现、**缺东西别花钱**、**路径只有一个出处**、**没品牌词就不算做完** | 16 passed | 15 passed / 1 skipped |
 | 20 | `python3 -m pytest tests/test_model_shape_rules.py -q` | **形状规则**：`rules/model-schema.json` 在且 `version` 是正整数；`SCHEMA_VERSION` 等于文件里的值；**读的是文件不是写死的数**（换一份规则文件读出来的版本就跟着换）；规则坏了/不在要报错 | 5 passed | 5 passed |
@@ -49,7 +49,7 @@
 每条 skip 都带一句原因，不静默跳过。
 
 **本机跑 `./aim assets build` 把素材生成出来，那 19 条就全变真跑**
-（214 passed / 0 skipped）。见 [`docs/本地素材回路.md`](../docs/本地素材回路.md)。
+（212 passed / 0 skipped）。见 [`docs/本地素材回路.md`](../docs/本地素材回路.md)。
 
 ### 跑之前：内置字体要在
 

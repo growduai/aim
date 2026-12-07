@@ -94,8 +94,10 @@ class Step:
 #: **盖章是幂等的**——实测盖两次字节完全一样（`tests/test_stamp_badge.py`
 #: 的 `test_stamp_is_idempotent` 也盯着这条）。
 #:
-#: `brand fix-plates` 留着：它修的是**底板 PNG**，而底板在两条线上都已经
-#: 没有生产者了（只有消费者），所以这步目前是空转——它自己会说明。
+#: **链上没有 `brand fix-plates`**：它修的是**底板 PNG**，而底板在 aim 与 aiv
+#: 两条线上都没有生产者——`render_brand.py` 直接画帧出 mp4，没有底板那一层。
+#: 一条没有生产者的消费步骤，跑起来只会说「找不到底板」然后退 0，
+#: 链照样报成功。那条命令与脚本已经摘掉（见 `docs/本地素材回路.md` §3.4）。
 STEPS: tuple[Step, ...] = (
     Step("character generate", "scripts/character/generate_character.py",
          outputs=("character/{slug}_character_2k_nobg.png",
@@ -117,7 +119,6 @@ STEPS: tuple[Step, ...] = (
     Step("brand audio", "scripts/brand/make_audio_brand.py",
          needs=("brand/audio/voice_intro.mp3", "brand/audio/voice_outro.mp3")),
     Step("brand render", "scripts/brand/render_brand.py"),
-    Step("brand fix-plates", "scripts/brand/fix_plates.py"),
 )
 
 #: 步骤名 → 步骤。给 `--from` 用。

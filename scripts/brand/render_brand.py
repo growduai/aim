@@ -13,7 +13,7 @@
       → rawvideo 管道 → ffmpeg 编码
 
 为什么不用 H3 视频生成：H3 最短 4 秒，做不出 3 秒以内的片头。
-为什么文字用代码渲染：模型生成的中英文会乱码（见 brand/scripts/fix_plates.py）。
+为什么文字用代码渲染：模型生成的中英文会乱码。
 
 素材：
   brand/assets/bg_intro.png              AI 背景（深蓝数据中心）
