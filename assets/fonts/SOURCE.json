@@ -4,7 +4,7 @@
   "license": "SIL Open Font License 1.1",
   "license_url": "https://github.com/notofonts/noto-cjk/blob/Sans2.004/LICENSE",
   "version": "2.004",
-  "chars": 7544,
+  "chars": 7546,
   "charset": "ASCII + **GB 2312-80 全集**（汉字区 6763 字 + 符号区）+ 常用标点 + 仓库用到的字符。\n**按标准算，不按仓库内容算**：母稿（`docs/`）不在本仓库的字符集口径里，按仓库算出来的子集盖不住母稿的汉字——实测仓库里那篇母稿有 120 个字不在按仓库算的子集里。",
   "faces": [
     {
@@ -53,5 +53,5 @@
     },
     "version_string": "Version 2.004;hotconv 1.0.118;makeotfexe 2.5.65603"
   },
-  "note": "按**标准**（GB 2312-80 全集）加仓库用到的字符子集化。**字符集由 `scripts/build_font_subset.py` 算出来**，不手工维护——`tests/test_font_subset.py` 独立复算一遍，对不上就红。\n上游钉在 2.004：Debian/Ubuntu 的 fonts-noto-cjk 就是这个版本，系统字体与内置子集的字形一致。\n**两个字重都是真的字形**：只装 Regular 的话，cairo 会用各后端自己的办法合成粗体，两个后端合成出来的不一样（实测轮廓差 3.14px）。\n**另有一族等宽**（代码块用）：上游的 Noto Sans Mono CJK SC，同版本同授权。\n**离线源**：上游 CDN 连不上的机器，用 `offline_source` 那个 Debian 包——脚本会先验字形（outline 与 advance 逐字相同），对不上直接拒绝（2.001 那种源会被挡住：字宽差 1/1000 em，版面会整体移位）。"
+  "note": "按**标准**（GB 2312-80 全集）加仓库用到的字符子集化。**字符集由子集化脚本算出来，不手工维护**——那个脚本与它的独立复算守卫**不在本仓**：本仓只入库子集与这份台账，文件由 `subset_sha256` 钉住，`tests/test_brand.py` 会核对文件与台账一致。\n上游钉在 2.004：Debian/Ubuntu 的 fonts-noto-cjk 就是这个版本，系统字体与内置子集的字形一致。\n**两个字重都是真的字形**：只装 Regular 的话，cairo 会用各后端自己的办法合成粗体，两个后端合成出来的不一样（实测轮廓差 3.14px）。\n**另有一族等宽**（代码块用）：上游的 Noto Sans Mono CJK SC，同版本同授权。\n**离线源**：上游 CDN 连不上的机器，用 `offline_source` 那个 Debian 包——脚本会先验字形（outline 与 advance 逐字相同），对不上直接拒绝（2.001 那种源会被挡住：字宽差 1/1000 em，版面会整体移位）。"
 }
