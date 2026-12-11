@@ -74,6 +74,11 @@ python3 scripts/voice/check_pronunciation.py --word 行锁 --samples 5
 python3 scripts/voice/check_pronunciation.py --calibrate
 ```
 
+**探针音频落在 `models/<slug>/assets/voice/_probe/`**
+（`aimkit.paths.voice_probe_dir()`，参照录音与样音在
+`aimkit.paths.voice_dir()`）——**不入库**，也不写死在 `/tmp` 里：
+`/tmp` 是全机共享的，两个人的探针会撞在一起。路径只有一处出处。
+
 **绕法**：换**等音字**——连接器封装会丢掉 MiniMax 的 `pronunciation_dict`
 （`行锁/pinganpingan` 实测仍念成 `xing2 suo3`），`<phoneme>` 标签会被念出来，
 括号里的拼音也会被念出来。

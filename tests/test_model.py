@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -119,6 +120,83 @@ def test_a_missing_voice_id_is_an_error(tmp_path, monkeypatch):
     with pytest.raises(model_mod.ModelError) as excinfo:
         model_mod.load()
     assert "voice.voice_id" in str(excinfo.value)
+
+
+# ---- 音色参数的区间 ------------------------------------------------------
+
+
+def _voice(pitch=None, speed=None) -> dict:
+    data = _base()
+    voice = {"voice_id": "v"}
+    if pitch is not None:
+        voice["pitch"] = pitch
+    if speed is not None:
+        voice["speed"] = speed
+    data["voice"] = voice
+    return data
+
+
+def test_a_pitch_out_of_range_is_an_error(tmp_path, monkeypatch):
+    """音高写成了 100 —— 这个数没人能听见，**契约坏了**。"""
+    target = _write(tmp_path, _voice(pitch=100))
+    monkeypatch.setenv(model_mod.MODEL_ENV, str(target))
+    with pytest.raises(model_mod.ModelError) as excinfo:
+        model_mod.load()
+    message = str(excinfo.value)
+    assert "voice.pitch" in message
+    assert "100" in message
+
+
+def test_a_negative_speed_is_an_error(tmp_path, monkeypatch):
+    """语速是负数 —— 不可能。"""
+    target = _write(tmp_path, _voice(speed=-3))
+    monkeypatch.setenv(model_mod.MODEL_ENV, str(target))
+    with pytest.raises(model_mod.ModelError) as excinfo:
+        model_mod.load()
+    assert "voice.speed" in str(excinfo.value)
+
+
+def test_a_voice_inside_the_range_loads(tmp_path, monkeypatch):
+    """区间内的值照旧加载——**别把下游搞红**。"""
+    low, high = model_mod.PITCH_RANGE
+    slow, fast = model_mod.SPEED_RANGE
+    target = _write(tmp_path, _voice(pitch=high, speed=slow))
+    monkeypatch.setenv(model_mod.MODEL_ENV, str(target))
+    assert model_mod.load().voice["pitch"] == high
+
+
+def test_the_voice_may_be_undecided(tmp_path, monkeypatch):
+    """音高与语速**空 = 还没定**，不是错误。"""
+    target = _write(tmp_path, _voice())
+    monkeypatch.setenv(model_mod.MODEL_ENV, str(target))
+    assert model_mod.load().voice.get("pitch") is None
+
+
+def test_a_voice_that_is_not_a_number_is_an_error(tmp_path, monkeypatch):
+    target = _write(tmp_path, _voice(pitch="低沉一点"))
+    monkeypatch.setenv(model_mod.MODEL_ENV, str(target))
+    with pytest.raises(model_mod.ModelError) as excinfo:
+        model_mod.load()
+    assert "voice.pitch" in str(excinfo.value)
+
+
+def test_the_voice_range_is_written_in_one_place():
+    """**区间只写一处**——代码常量；规范指向它，不复述第二套数字。
+
+    写在两处就会漂：改了代码里的、规范里还写着旧的（或者反过来），
+    读规范的人按旧数字判，判出来的结论是错的。
+    """
+    spec = (paths.SPECS_DIR / "音色规范.md").read_text(encoding="utf-8")
+    assert "PITCH_RANGE" in spec and "SPEED_RANGE" in spec, \
+        "规范没指出区间的出处"
+    low, high = model_mod.PITCH_RANGE
+    slow, fast = model_mod.SPEED_RANGE
+    assert not re.search(
+        rf"{re.escape(f'{low:g}')}\s*[,~、到至]\s*{re.escape(f'{high:g}')}",
+        spec), "规范里又写了一套音高区间"
+    assert not re.search(
+        rf"{re.escape(f'{slow:g}')}\s*[,~、到至]\s*{re.escape(f'{fast:g}')}",
+        spec), "规范里又写了一套语速区间"
 
 
 def test_an_old_schema_is_an_error(tmp_path, monkeypatch):

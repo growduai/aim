@@ -44,7 +44,7 @@ skill 与 agent 在**独立分发包**里（**不在本仓**）——本仓是�
 |------|----------|--------|----------|
 | **模型契约** | `models/` | `model.json`（这个人的唯一契约）、`brand_windows.json` | `python3 -m pytest tests/test_model.py -q` |
 | **建模** | `scripts/build_model.py` | 把确认结论归一化成 `model.json`（**校验通过才写**，不编身份值） | `python3 -m pytest tests/test_build_model.py -q` |
-| **可复用件** | `aimkit/` | `model.py`（读模型）、`look.py`（形象规格与配色）、`paths.py`（路径常量）、`fonts.py`（字体解析）、`cli.py`（命令表） | `python3 -m pytest tests/ -q` |
+| **可复用件** | `aimkit/` | `model.py`（读模型）、`look.py`（形象规格与配色）、`paths.py`（路径常量）、`fonts.py`（字体解析）、`cli.py`（命令表）、`version.py`（程序版本号） | `python3 -m pytest tests/ -q` |
 | **命令行入口** | `aim` + `aimkit/cli.py` | **一个入口** `aim <阶段> <动作>`——命令表指向现有脚本，参数与退出码原样转交（**实现只有一份**） | `python3 -m pytest tests/test_cli.py -q` |
 | **形象** | `scripts/character/` | 生成主形象、戴眼镜、合成白底 | `python3 -m pytest tests/test_character.py -q` |
 | **形象素材** | `scripts/character/` | 眼镜图与主形象的位置对不对、是不是模型说的那份 | `python3 -m pytest tests/test_character_assets.py tests/test_glasses_assets.py -q` |
@@ -53,13 +53,13 @@ skill 与 agent 在**独立分发包**里（**不在本仓**）——本仓是�
 | **品牌片脚本** | `scripts/brand/` | 脚本只引用模型里声明的素材 | `python3 -m pytest tests/test_brand_scripts.py -q` |
 | **素材回路** | `scripts/build_assets.py` | 按依赖顺序把素材在本地生成出来（**不入库**，留在 `models/<slug>/assets/`） | `python3 -m pytest tests/test_assets_build.py -q` |
 | **音色** | `scripts/voice/` | 量测参照录音、查多音字读音 | `python3 -m pytest tests/test_voice.py -q` |
-| **体检** | `scripts/doctor.py` | 契约与素材齐不齐（**只报告，不改**） | `python3 scripts/doctor.py` |
+| **体检** | `scripts/doctor.py` | 契约与素材齐不齐（**只报告，不改**）；`--format json` 给机器逐项结果（`rule_id` / `severity` / `status` / `evidence` / `remediation`） | `python3 scripts/doctor.py` · `python3 -m pytest tests/test_doctor_json.py tests/test_doctor_contract_fields.py -q` |
 | **线内规格** | `specs/` | 平台契约 / 形象 / 音色 / 品牌片 / 人格五份规范 | ——（文档） |
 | **形状规则** | `rules/` | `model.json` 的形状版本号（**规则是数据**：本仓与下游读同一份） | `python3 -m pytest tests/test_model_shape_rules.py -q` |
 | **使用教程** | `docs/` | 从 clone 到出片的**操作手册**（`docs/使用教程.md`） | ——（文档） |
 | **素材** | `assets/` | 内置字体子集 + 出处台账（**入库**） | `python3 -m pytest tests/test_fonts.py -q` |
 | **素材入库** | `tests/` | 用户素材不入库、内置字体与授权台账要入库 | `python3 -m pytest tests/test_assets_are_tracked.py -q` |
-| **本仓守卫** | `tests/` | 模型形状、字体出处与缺字、眼镜规格、人格、品牌片、**文档链接** | `python3 -m pytest tests/ -q` |
+| **本仓守卫** | `tests/` | 模型形状、字体出处与缺字、眼镜规格、人格、品牌片、**路径只有一处出处**、**文档链接** | `python3 -m pytest tests/ -q` |
 | **通用性守卫** | `tests/` | 代码里不许写死任何一个人；换一个完全不同的人必须跑得通 | `python3 -m pytest tests/test_no_hardcoded_person.py tests/test_person_swap.py -q` |
 | **入口守卫** | `tests/` | 每条脚本都要会答 `--help`；**每条入口脚本都得进命令表**（漏登记 = CLI 叫不到它）；**`./aim` 要有可执行位**（照文档敲得能跑，git 记 100755） | `python3 -m pytest tests/test_cli.py -q` |
 

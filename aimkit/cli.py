@@ -120,7 +120,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if argv[0] in ("-V", "--version"):
         from . import model as model_mod
-        print(f"aim schema {model_mod.SCHEMA_VERSION}")
+        from . import version as version_mod
+        # 程序版本 + 形状版本。**两段都留着**：形状版本号下游在解析
+        # （`schema N` 那截不能动），程序版本从仓根的 VERSION 文件读
+        # （**唯一出处**——版本号写在两处，涨版本时必有一头忘了改）。
+        print(f"aim {version_mod.version()} (schema {model_mod.SCHEMA_VERSION})")
         return 0
 
     # `aim <组>` —— 列出这一组的动作

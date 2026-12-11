@@ -35,6 +35,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from aimkit import model as model_mod  # noqa: E402
+from aimkit import paths as aim_paths  # noqa: E402
 
 ANALYSIS_SR = 16000
 FRAME = 400          # 25 ms
@@ -184,8 +185,13 @@ def probe_word(word: str, samples: int = 5, workdir: Path | None = None) -> dict
 
     这个 TTS 每次合成都带随机性，所以必须多样本：
     实测「行锁」5/5 是 xíng、「航锁」5/5 是 háng。
+
+    **探针目录从 `aimkit.paths` 拿**（`models/<slug>/assets/voice/_probe/`）：
+    路径只有一个出处。以前这里写死 `/tmp/pron-probe`——全机共享，
+    两个人的探针撞在一起，也没人知道上次的残留是哪来的；
+    放在 `assets/` 底下还顺带**不入库**（`assets/` 整个在 `.gitignore` 里）。
     """
-    workdir = workdir or Path("/tmp/pron-probe")
+    workdir = workdir or aim_paths.voice_probe_dir(model_mod.load().person)
     offsets, verdicts = [], []
     for k in range(samples):
         p = workdir / f"{word}_{k}.mp3"

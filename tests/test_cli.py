@@ -19,6 +19,7 @@ CLI 那一半就是**仓根的 `./aim`**。
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -194,3 +195,58 @@ def test_an_unknown_command_fails_loudly():
         cwd=str(AIM_ROOT), env=ENV, capture_output=True, text=True,
     )
     assert proc.returncode != 0, "命令不存在却退 0——那是默默吞了"
+
+
+# ---- 版本号 --------------------------------------------------------------
+
+
+def test_the_version_is_printed():
+    """`aim --version` 得说清**这是哪个版本**。
+
+    以前只印 `aim schema 3`——那是**形状版本**，不是程序版本：
+    两个版本号长得一样，报bug时说不清「是代码变了还是契约变了」。
+    """
+    proc = subprocess.run(
+        [sys.executable, str(AIM_CMD), "--version"],
+        cwd=str(AIM_ROOT), env=ENV, capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, f"--version 退了 {proc.returncode}：\n{proc.stderr}"
+    out = proc.stdout.strip()
+    assert out.startswith("aim "), f"--version 没给程序版本：\n{out}"
+    assert re.match(r"^aim \d+\.\d+\.\d+", out), f"版本号不像样：\n{out}"
+
+
+def test_the_shape_version_is_still_in_the_version_line():
+    """**`schema N` 那截不能动**——下游在解析它。"""
+    proc = subprocess.run(
+        [sys.executable, str(AIM_CMD), "--version"],
+        cwd=str(AIM_ROOT), env=ENV, capture_output=True, text=True,
+    )
+    out = proc.stdout.strip()
+    assert f"schema {model_mod.SCHEMA_VERSION}" in out, \
+        f"--version 里没有形状版本号：\n{out}"
+
+
+def test_the_version_has_one_source():
+    """**版本号只有一处出处**——仓根的 `VERSION` 文件。
+
+    写在两处（代码常量 + 文件 / 文档）就会漂：涨了版本忘了改其中
+    一头，打出来的版本号就是假的。
+    """
+    from aimkit import version as version_mod
+
+    assert paths.VERSION_FILE.is_file(), f"版本号文件不在：{paths.VERSION_FILE}"
+    assert version_mod.version() == paths.VERSION_FILE.read_text(
+        encoding="utf-8").strip()
+    assert version_mod.version() != version_mod.FALLBACK, \
+        "读不到版本号（拿的是兜底值）"
+
+
+def test_the_version_file_is_the_only_place_with_a_number():
+    """代码里**不许再写一个版本号**。"""
+    offenders = []
+    for path in sorted(AIM_ROOT.glob("aimkit/*.py")):
+        text = path.read_text(encoding="utf-8")
+        for number in re.findall(r"\b\d+\.\d+\.\d+\b", text):
+            offenders.append(f"{path.relative_to(AIM_ROOT)}: {number}")
+    assert not offenders, f"版本号写在不止一处：{offenders}"

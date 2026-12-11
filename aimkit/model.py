@@ -83,6 +83,17 @@ def 读形状版本(路径: Path | None = None) -> int:
 #: 它们原来也是写死在 `render_brand.py` 里的两行常量。
 SCHEMA_VERSION = 读形状版本()
 
+#: `voice.pitch` 的取值区间（半音）——**唯一出处**。
+#:
+#: **为什么这么宽**：规范里只有**这个人**定稿的值（见 `specs/音色规范.md`），
+#: 没有通用区间。这里的区间是**护栏**——挡住明显写错的数（100、-3），
+#: **不是「最优值」判据**。所以宁宽勿窄：窄了会把别人的合理取值判成坏的。
+#: 上下限与平台侧一致，平台导出的契约因此不会被本仓判坏。
+PITCH_RANGE = (-12.0, 12.0)
+
+#: `voice.speed` 的取值区间（倍率）——**唯一出处**。理由同 `PITCH_RANGE`。
+SPEED_RANGE = (0.5, 2.0)
+
 
 @dataclass(frozen=True)
 class Model:
@@ -148,6 +159,11 @@ def resolve(base: Path, value: str | None) -> Path | None:
 
     相对路径的基准是 `base`（= `model.json` 所在目录）。
     空值 → `None`（「还没定」，不是错误）。
+
+    **解析后必须仍在 `base` 底下**——`../` 越界与指到别处的绝对路径
+    一律报错。契约里的路径是**给下游看的**（下游只读 JSON，按这里写的
+    位置取文件），越界的路径会让下游取到这个人的目录**之外**的文件。
+    报错，不静默改写：改写出来的路径下游也跟着走，只是错得更隐蔽。
     """
     if value is None:
         return None
@@ -155,7 +171,25 @@ def resolve(base: Path, value: str | None) -> Path | None:
     if not text:
         return None
     path = Path(text)
-    return path if path.is_absolute() else base / path
+    resolved = path if path.is_absolute() else base / path
+    if not _inside(base, resolved):
+        raise ModelError(
+            f"路径越界：{text!r}（解析后是 {resolved}，不在 {base} 底下）。\n"
+            f"契约里的路径要相对 model.json 所在目录写，例如 assets/character/mascot.png"
+        )
+    return resolved
+
+
+def _inside(base: Path, target: Path) -> bool:
+    """`target` 是否还在 `base` 底下（**词法**判断，不展开符号链接）。
+
+    词法而不是 `Path.resolve()`：素材可能还不存在（缺素材不是错误），
+    而 `resolve()` 会把符号链接一并展开——有人把素材目录做成指向别处的
+    软链（`models/x/assets` → `~/素材`）是常见用法，展开就误判成越界。
+    """
+    base_norm = Path(os.path.normpath(os.path.abspath(str(base))))
+    target_norm = Path(os.path.normpath(os.path.abspath(str(target))))
+    return target_norm == base_norm or base_norm in target_norm.parents
 
 
 def validate(data: object) -> list[str]:
@@ -193,8 +227,13 @@ def validate(data: object) -> list[str]:
     voice = data.get("voice")
     if not isinstance(voice, dict):
         problems.append("缺 `voice`（音色段）")
-    elif not isinstance(voice.get("voice_id"), str) or not voice["voice_id"].strip():
-        problems.append("缺 `voice.voice_id`（音色 id）")
+    else:
+        if not isinstance(voice.get("voice_id"), str) or not voice["voice_id"].strip():
+            problems.append("缺 `voice.voice_id`（音色 id）")
+        problems.extend(
+            _voice_number_problems("voice.pitch", voice.get("pitch"), PITCH_RANGE))
+        problems.extend(
+            _voice_number_problems("voice.speed", voice.get("speed"), SPEED_RANGE))
 
     for key in ("identity", "brand", "assets", "look_spec"):
         if key in data and data[key] is not None and not isinstance(data[key], dict):
@@ -275,6 +314,25 @@ def _look_spec_problems(look_spec: object) -> list[str]:
     return problems
 
 
+def _voice_number_problems(label: str, value: object, span: tuple[float, float]) -> list[str]:
+    """查一个音色数值：空 = 还没定；非空必须是落在区间内的数。
+
+    **区间宽 = 护栏**，不是「最优值」判据——写错单位（把半音当赫兹）
+    才是要挡的。区间本身只有一处出处（`PITCH_RANGE` / `SPEED_RANGE`）。
+    """
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return []
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return [f"`{label}` 必须是数字，实际是 {type(value).__name__}"]
+    low, high = span
+    if not (low <= float(value) <= high):
+        return [
+            f"`{label}` 是 {value}，不在区间 [{low:g}, {high:g}] 里——"
+            f"这个数没人能听见，检查一下是不是单位写错了"
+        ]
+    return []
+
+
 def _color_problems(label: str, value: object) -> list[str]:
     """查一个颜色值：空 = 还没定；非空必须是 `#RRGGBB`。"""
     if value is None or (isinstance(value, str) and not value.strip()):
@@ -350,11 +408,13 @@ def load(path: str | Path | None = None) -> Model:
         raise ModelError(f"model.json 形状不对：{target}\n{listed}")
 
     base = target.parent
+    _check_person_matches_dir(base, raw["person"])
     assets_raw = raw.get("assets") or {}
     assets = {
         key: resolve(base, value)
         for key, value in assets_raw.items()
     }
+    _check_brand_paths(base, raw.get("brand") or {})
 
     return Model(
         path=target,
@@ -369,3 +429,40 @@ def load(path: str | Path | None = None) -> Model:
         assets=assets,
         raw=raw,
     )
+
+
+def _check_person_matches_dir(base: Path, person: str) -> None:
+    """本仓布局下，`person` 必须等于 `model.json` 所在目录名。
+
+    **只在 `models/<slug>/` 布局下判**——「person = 目录名」这句话
+    （README §三）说的是那个布局。别处导出的契约（平台把契约导到
+    `data/works/model.json`，目录名不是人的标识）**不在本仓布局里**：
+    拿本仓的约定去判它，会把平台那份好好的契约判成坏的，体检直接
+    退出 2（契约读不了）——**跨仓炸**。
+    """
+    if Path(os.path.abspath(str(base))).parent != Path(
+            os.path.abspath(str(paths.MODELS_DIR))):
+        return
+    if person != base.name:
+        raise ModelError(
+            f"模型目录叫 {base.name!r}，契约里写的人是 {person!r}——两者必须一样。\n"
+            f"（`person` 就是目录名：目录 models/<person>/ 里放的是这个人的 model.json）\n"
+            f"改法：把目录改名成 {person}/，或者把契约里的 `person` 改成 {base.name!r}"
+        )
+
+
+def _check_brand_paths(base: Path, brand: dict) -> None:
+    """品牌层声明的路径也得在 `base` 底下。
+
+    在**载入时**查（而不是等 `brand_file()` 被调用时）：越界的路径是
+    **契约坏了**，该在体检一开始就报出来，而不是某个脚本取品牌片
+    文件时才炸。
+    """
+    for kind in ("clips", "audio"):
+        section = brand.get(kind)
+        if not isinstance(section, dict):
+            continue
+        for value in section.values():
+            resolve(base, value)
+    windows = brand.get("windows")
+    resolve(base, windows if isinstance(windows, str) else None)

@@ -66,15 +66,16 @@ models/<slug>/model.json          ← 这个人（唯一契约）
 | 目录 | 装什么 |
 | --- | --- |
 | `models/<slug>/` | **这个人的模型**：`model.json`（契约）+ `brand_windows.json`（配乐窗口决策）。素材在 `assets/` 下，**不入库** |
-| `aimkit/` | **可复用的那部分**：`model.py`（读模型）、`look.py`（形象规格与配色）、`paths.py`（路径常量）、`fonts.py`（字体解析）、`cli.py`（命令表） |
+| `aimkit/` | **可复用的那部分**：`model.py`（读模型）、`look.py`（形象规格与配色）、`paths.py`（路径常量）、`fonts.py`（字体解析）、`cli.py`（命令表）、`version.py`（程序版本号） |
 | `aim` | **命令行入口**（仓根）：`aim <阶段> <动作> [参数…]`。是**门面**——命令表指向现有脚本，参数与退出码原样转交 |
+| `VERSION` | **程序版本号**——`aim --version` 从这里读（**唯一出处**：版本号写在两处，涨版本时必有一头忘了改） |
 | `scripts/character/` | 形象侧：生成主形象、戴眼镜、盖铭牌、抹铭牌、合成白底 |
 | `scripts/brand/` | 品牌片侧：生成姿态与背景、重排底板文字、渲染片头片尾、配音 |
 | `scripts/voice/` | 音色侧：量测参照录音、查多音字读音 |
 | `scripts/build_model.py` | 把确认结果归一化并写成 `model.json`（**校验通过才写**） |
 | `scripts/doctor.py` | 体检：这个人的契约与素材齐不齐（**只报告，不改**） |
 | `specs/` | 线内规格：平台契约、形象规范、音色规范、品牌片规范、人格规范 |
-| `rules/` | **跨仓机器读的规则数据**：现在只有 `model-schema.json`——`model.json` 的形状版本号。**下游读同一份**（缝是文件，不是 import）。**本仓自己那些机器可读的判据不在这里**——铭牌五道关卡、眼镜的色度判据、片头片尾的帧数都在代码常量与 `tests/` 里：它们判的是本仓自己的脚本，不是跨仓契约 |
+| `rules/` | **跨仓机器读的规则数据**：现在只有 `model-schema.json`——`model.json` 的形状版本号。**下游读同一份**（缝是文件，不是 import）。**本仓自己那些机器可读的判据不在这里**——铭牌五道关卡、眼镜的色度判据、片头片尾的帧数、音色参数的取值区间都在代码常量与 `tests/` 里：它们判的是本仓自己的脚本，不是跨仓契约 |
 | `tests/` | 本仓的守卫：模型形状、字体出处与缺字、眼镜规格、人格、品牌片、**换人回归**、**不写死人** |
 | `assets/fonts/` | **内置字体子集**（跨机决定版式，入库）+ 出处台账 `SOURCE.json` |
 
@@ -198,7 +199,7 @@ python3 -m pytest tests/ -q
 | 品牌片姿态素材、背景图 | `models/<slug>/assets/brand/assets/` | 否 |
 | 品牌片成片（mp4） | `models/<slug>/assets/brand/clips/` | 否 |
 | 成品音轨（旁白 + 配乐） | `models/<slug>/assets/brand/audio/` | 否 |
-| 参照录音 / 样音 | `models/<slug>/assets/voice/` | 否 |
+| 参照录音 / 样音 | `models/<slug>/assets/voice/`（`aimkit.paths.voice_dir()`） | 否 |
 
 **入库的是「它在哪」，不是「它本身」。** 下游按 `model.json` 指到的位置取用，
 **不 import 本仓**——缝是文件。

@@ -44,6 +44,12 @@ MODEL_SCHEMA_FILE = RULES_DIR / "model-schema.json"
 #: 脚本（`aim/scripts/`）。
 SCRIPTS_DIR = AIM_ROOT / "scripts"
 
+#: 程序版本号文件（`aim/VERSION`）——**程序版本的唯一出处**。
+#:
+#: 版本号只写一处：`aim --version` 从这个文件读。代码里再写一个数字，
+#: 两处就会各说各话（涨了版本忘了改其中一头）。
+VERSION_FILE = AIM_ROOT / "VERSION"
+
 #: 测试（`aim/tests/`）。
 TESTS_DIR = AIM_ROOT / "tests"
 
@@ -84,6 +90,22 @@ def brand_assets_dir(slug: str) -> Path:
     return brand_dir(slug) / "assets"
 
 
-def samples_dir(slug: str) -> Path:
-    """某个人的样例视频（**不入库**，由使用者自己保存）。"""
-    return person_assets_dir(slug) / "samples"
+def voice_dir(slug: str) -> Path:
+    """某个人的音色素材：参照录音、样音（**不入库**）。
+
+    这层以前**没有出处**：README 与 `specs/平台契约.md` 各写一遍
+    `models/<slug>/assets/voice/`，改目录的人只改一处，另一处就指错
+    地方——而**不报错**（路径指错，脚本照样跑，只是找不到文件）。
+    路径从这儿出。
+    """
+    return person_assets_dir(slug) / "voice"
+
+
+def voice_probe_dir(slug: str) -> Path:
+    """多音字探针的临时工作目录（**不入库**）。
+
+    放在 `assets/` 底下——`assets/` 整个不入库（见 `.gitignore`），
+    探针音频自然不会被提交。**不放 `/tmp`**：`/tmp` 是全机共享的，
+    两个人的探针会撞在一起，也没人知道上次的残留是哪来的。
+    """
+    return voice_dir(slug) / "_probe"
