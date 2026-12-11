@@ -5,21 +5,26 @@
 > 本仓只验自己，不验别的仓。
 
 > **这份「验收」就是测试，没有第二条独立判定路径。**
-> `acceptance/` 下只有这份 README，§一 那 20 行**就是 20 个 pytest 文件**
+> `acceptance/` 下只有这份 README，§一 那 25 行里，第 1 行是全套，**后面 24 行就是 24 个 pytest 文件**
 > ——没有另一套脚本、另一份清单或另一个人写的判据在独立地判同一件事。
 > 这是**设计事实**，不是缺口：本仓的判据都写在 `tests/` 里，
 > 验收矩阵的作用是**把「哪条命令验什么、期望多少条」写下来**，
 > 好让数字漂了有人看得见。它**不提供**「测试自己写错了」这层保护——
 > 那要靠另一条独立路径，本仓没有。
+>
+> **「有人看得见」现在是真的有人看着**：
+> `tests/test_acceptance_numbers.py` 断言这张表里的**条数**跟仓里
+> 实际**收集**到的条数一致（`pytest --collect-only`，只收集、不执行）。
+> 加了一条用例没改表，回归就红。
 
 ---
 
 ## 一、命令与 Expected
 
-**CI 那一列是 2026-12-07 实测的**（Linux / Python 3.11，仓里没有素材）。
+**CI 那一列是 2026-12-11 实测的**（Linux / Python 3.11，仓里没有素材）。
 「本机·素材齐」那一列是**算出来的**，不是新测的：把 CI 口径下跳过的 19 条
 全当会跑（每一条 skip 都只是「这个文件在不在」那几问），
-即 `193 + 19 = 212`——**本机这一列自 2026-11-27 起没有重新实测过**
+即 `282 + 19 = 301`——**本机这一列至今没有重新实测过**
 （重新实测要联网、要消耗生成额度）。
 
 **两套数字**：**本机**跑 `./aim assets build` 把素材生成到本地之后，
@@ -28,8 +33,8 @@
 
 | # | 命令 | 跑的是什么 | Expected（本机·素材齐） | Expected（CI·无素材） |
 | --- | --- | --- | --- | --- |
-| 1 | `python3 -m pytest tests/ -q` | **全套**：模型形状、字体、形象、人格、品牌片、素材入库、**通用性** | **212 passed / 0 skipped** | **193 passed / 19 skipped** |
-| 2 | `python3 -m pytest tests/test_model.py -q` | 模型契约：形状校验、相对路径基准、`schema` 涨版、**不猜用哪个人**、底板配色 | 20 passed | 20 passed |
+| 1 | `python3 -m pytest tests/ -q` | **全套**：模型形状、字体、形象、人格、品牌片、素材入库、**通用性**、**体检逐项结果**、**路径只有一处出处** | **301 passed / 0 skipped** | **282 passed / 19 skipped** |
+| 2 | `python3 -m pytest tests/test_model.py -q` | 模型契约：形状校验、相对路径基准、`schema` 涨版、**不猜用哪个人**、底板配色、**音色参数的区间** | 26 passed | 26 passed |
 | 3 | `python3 -m pytest tests/test_build_model.py -q` | 收拢确认结论：保留原值、不编身份、坏形状不写、**核心流程（草稿 → model）走通**、**仓里那份实例是工具产出的** | 11 passed | 11 passed |
 | 4 | `python3 -m pytest tests/test_fonts.py -q` | 字体解析：族名解析、缺字探针、hinting 关掉 | 7 passed | 7 passed |
 | 5 | `python3 -m pytest tests/test_voice.py -q` | 音色：替换表、多音字规则、参数取自模型 | 8 passed | 8 passed |
@@ -44,10 +49,15 @@
 | 14 | `python3 -m pytest tests/test_stamp_badge.py -q` | 印章徽章：素材在不在、规格对不对、**盖不上要报错** | 17 passed | 14 passed / 3 skipped |
 | 15 | `python3 -m pytest tests/test_no_hardcoded_person.py -q` | **通用性**：代码里不许写死任何一个人（从模型反推） | 2 passed | 2 passed |
 | 16 | `python3 -m pytest tests/test_person_swap.py -q` | **通用性**：换一个完全不同的人，整套流程必须跑得通 | 7 passed | 7 passed |
-| 17 | `python3 -m pytest tests/test_cli.py -q` | **入口**：每条脚本都要会答 `--help`；**每条入口脚本都得进命令表**；**`./aim` 得有可执行位**（git 记 100755）。条数跟**带 `__main__` 的脚本数**与**命令表条数**一起变（2026-12-07 摘掉 `brand fix-plates` 那条死命令后是 37） | 37 passed | 37 passed |
+| 17 | `python3 -m pytest tests/test_cli.py -q` | **入口**：每条脚本都要会答 `--help`；**每条入口脚本都得进命令表**；**`./aim` 得有可执行位**（git 记 100755）。条数跟**带 `__main__` 的脚本数**与**命令表条数**一起变（2026-12-07 摘掉 `brand fix-plates` 那条死命令后是 37，2026-12-11 加上体检的 JSON 形态与版本号两批用例后是 41） | 41 passed | 41 passed |
 | 18 | `python3 -m pytest tests/test_docs.py -q` | **文档**：仓内相对链接不许断；教程不许没了 | 10 passed | 10 passed |
 | 19 | `python3 -m pytest tests/test_assets_build.py -q` | **素材回路**：步序、链跟 CLI 同一套实现、**缺东西别花钱**、**路径只有一个出处**、**没品牌词就不算做完** | 16 passed | 15 passed / 1 skipped |
 | 20 | `python3 -m pytest tests/test_model_shape_rules.py -q` | **形状规则**：`rules/model-schema.json` 在且 `version` 是正整数；`SCHEMA_VERSION` 等于文件里的值；**读的是文件不是写死的数**（换一份规则文件读出来的版本就跟着换）；规则坏了/不在要报错 | 5 passed | 5 passed |
+| 21 | `python3 -m pytest tests/test_doctor_json.py -q` | **体检·机器读**：每条结果带 `rule_id` / `severity` / `status` / `evidence` / `remediation`；**默认文本那份字节不变**；契约读不了 exit 2 | 11 passed | 11 passed |
+| 22 | `python3 -m pytest tests/test_doctor_contract_fields.py -q` | **体检·契约段**：软缺项（空 = 还没定）**只报不挡**；空字段在 JSON 里报出来，**文本那份不出现** | 42 passed | 42 passed |
+| 23 | `python3 -m pytest tests/test_model_path_safety.py -q` | **路径安全**：路径不许越出 `model.json` 所在目录；**`person` 跟目录名一样** | 11 passed | 11 passed |
+| 24 | `python3 -m pytest tests/test_paths.py -q` | **路径只有一处出处**：素材路径全从 `aimkit/paths.py` 出；没有悬着的 helper | 8 passed | 8 passed |
+| 25 | `python3 -m pytest tests/test_acceptance_numbers.py -q` | **验收数字不许漂**：这张表的条数 == 仓里实际收集到的条数 | 7 passed | 7 passed |
 
 **每条命令都在仓根跑。**
 
@@ -57,7 +67,13 @@
 每条 skip 都带一句原因，不静默跳过。
 
 **本机跑 `./aim assets build` 把素材生成出来，那 19 条就全变真跑**
-（212 passed / 0 skipped）。见 [`docs/本地素材回路.md`](../docs/本地素材回路.md)。
+（301 passed / 0 skipped）。见 [`docs/本地素材回路.md`](../docs/本地素材回路.md)。
+
+**守卫看的是「条数」，不是「passed / skipped 的拆分」。**
+拆分是**机器状态**：素材生成出来了，那 19 条 skip 就变成 pass——
+把机器状态写进守卫，守卫就会在别人机器上假红。
+**条数**（一个文件一共收集到几条）跟机器状态无关，所以拿它当口径；
+两列之间的换算（素材齐 = CI 的 passed + skipped）另有一条用例盯着。
 
 ### 跑之前：内置字体要在
 
@@ -71,7 +87,7 @@ CI 里是同一条。**字体不在，缺字探针就没有判据**——
 
 ---
 
-## 二、实测数字（2026-12-07 复核）
+## 二、实测数字
 
 | 项 | 实测 |
 | --- | --- |
@@ -82,6 +98,12 @@ CI 里是同一条。**字体不在，缺字探针就没有判据**——
 | 内置字体 cmap | 7546 个码位（GB 2312-80 全集 7445 + 可打印 ASCII 95 + 6 个标准外字符） |
 | GB 2312-80 全集 | 7445 个字符，**缺 0 个** |
 | 字体子集三面 | 3.35 / 3.44 / 3.32 MiB（上限 5 MiB） |
+
+**契约那四行是 2026-12-11 复核的，字体那三行是 2026-12-07 复核的。**
+前四行**有守卫盯着**（`tests/test_acceptance_numbers.py`）：
+改了 `model.json` 而数字没改，回归就红。
+**字体那三行守不了**——它们得**重建字体子集**才量得出来，
+重建会改仓里的产物（那不是「看一眼」的代价）；那三行靠人盯。
 
 ---
 

@@ -174,9 +174,15 @@ python3 -m pytest tests/ -q
 
 **素材按设计不入库**（版权与口味是使用者的），但**本机要有**——
 跑回归前用 `./aim assets build` 生成到本地，那 19 个「素材不在本机」的
-用例才真的跑起来（2026-12-07 复核：193 passed / 19 skipped → 素材齐时
-**212 passed / 0 skipped**）。
+用例才真的跑起来（2026-12-11 复核：282 passed / 19 skipped → 素材齐时
+**301 passed / 0 skipped**）。
 见 [`docs/本地素材回路.md`](docs/本地素材回路.md)。
+
+**验收矩阵里的条数有守卫盯着**——
+[`acceptance/README.md`](acceptance/README.md) 写着每条命令期望多少条，
+`tests/test_acceptance_numbers.py` 断言那些条数 == 仓里实际**收集**到的条数
+（`pytest --collect-only`，**只收集、不执行**，0.2 秒）。
+加了一条用例没改验收文档，回归就红。
 
 ** `./aim` 是门面，实现是脚本**——参数原样转交、退出码原样传回，
 所以每条脚本**也都能单独跑**（`python3 scripts/brand/render_brand.py --intro`）。
