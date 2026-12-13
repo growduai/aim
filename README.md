@@ -40,13 +40,14 @@ models/<slug>/model.json          ← 这个人（唯一契约）
 | --- | --- | --- |
 | **人**（生产素材与片子） | **CLI** | clone 仓 → 装依赖与字体 → `./aim <阶段> <动作>`。参数原样转交给脚本，退出码原样传回；每条脚本也都能单独跑（都有 `--help`，`tests/test_cli.py` 盯着） |
 | **AI / 工具**（别的 agent） | **skill + agent** | 装**独立分发包**（**不在本仓**）：skill 教它流程与铁律，agent 是专职跑活的。两者都调**同一个 `./aim`**——**实现只有一份** |
-| **下游**（别的程序） | **一份 JSON 契约** | **只读 `models/<slug>/model.json`** 与它指到的素材。**不 import 本仓**——`aimkit/` 是仓内实现，不是对外 API |
+| **下游**（别的程序） | **一份 JSON 契约 + 一份能力目录** | 只读 `models/<slug>/model.json` 与它指到的素材；发现本仓能干什么用 **`./aim capabilities --json`**（机器可读，是命令表的视图）。**不 import 本仓**——`aimkit/` 是仓内实现，不是对外 API |
 | **CI** | — | GitHub Actions：装内置字体 → `python3 -m pytest tests/ -q` |
 
 ```bash
 ./aim --help              # 列全部命令
 ./aim character           # 列这一组的动作
 ./aim character badge --help
+./aim capabilities --json # 机器可读的能力目录（下游按它发现命令）
 ```
 
 **为什么 skill / agent 不在本仓**：本仓是**跑东西的仓**，不是 Claude Code 的配置仓。
@@ -66,7 +67,7 @@ models/<slug>/model.json          ← 这个人（唯一契约）
 | 目录 | 装什么 |
 | --- | --- |
 | `models/<slug>/` | **这个人的模型**：`model.json`（契约）+ `brand_windows.json`（配乐窗口决策）。素材在 `assets/` 下，**不入库** |
-| `aimkit/` | **可复用的那部分**：`model.py`（读模型）、`look.py`（形象规格与配色）、`paths.py`（路径常量）、`fonts.py`（字体解析）、`cli.py`（命令表）、`version.py`（程序版本号） |
+| `aimkit/` | **可复用的那部分**：`model.py`（读模型）、`look.py`（形象规格与配色）、`paths.py`（路径常量）、`fonts.py`（字体解析）、`cli.py`（命令表与能力目录）、`version.py`（程序版本号） |
 | `aim` | **命令行入口**（仓根）：`aim <阶段> <动作> [参数…]`。是**门面**——命令表指向现有脚本，参数与退出码原样转交 |
 | `VERSION` | **程序版本号**——`aim --version` 从这里读（**唯一出处**：版本号写在两处，涨版本时必有一头忘了改） |
 | `scripts/character/` | 形象侧：生成主形象、戴眼镜、盖铭牌、抹铭牌、合成白底 |

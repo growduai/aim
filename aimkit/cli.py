@@ -20,6 +20,7 @@
 """
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -31,44 +32,60 @@ AIM_ROOT = paths.AIM_ROOT
 
 @dataclass(frozen=True)
 class Command:
-    """一条命令：叫什么、跑哪个脚本、干什么。"""
+    """一条命令：叫什么、跑哪个脚本、叫什么名、干什么。"""
 
     path: str          # CLI 上的名字，如 "character badge"
     script: str        # 相对仓根的脚本路径
+    label: str         # 中文短名（能力目录的 `name` 字段用它）
     summary: str       # 一句话：它是干什么的
 
 
 #: 命令表。**每个带 `__main__` 的脚本都要在这儿**（`tests/test_cli.py` 盯着）。
 COMMANDS: tuple[Command, ...] = (
     Command("doctor", "scripts/doctor.py",
+            "体检",
             "体检：这个人的契约与素材齐不齐（只报告，不改）"),
     Command("model build", "scripts/build_model.py",
+            "建模",
             "把确认结论归一化成 model.json（校验通过才写）"),
     Command("font install", "scripts/install_font.py",
+            "装字体",
             "装内置字体子集（跨机版式一致靠它）"),
     Command("assets build", "scripts/build_assets.py",
+            "素材回路",
             "按依赖顺序把这个人的素材在本地生成出来（素材不入库）"),
     Command("character generate", "scripts/character/generate_character.py",
+            "生成主形象",
             "从形象原型生成主形象与 6 姿态表（消耗生成额度）"),
     Command("character glasses", "scripts/character/add_glasses.py",
+            "戴眼镜",
             "给形象戴眼镜（没声明眼镜就整体跳过）"),
     Command("character badge", "scripts/character/stamp_badge.py",
+            "盖铭牌",
             "盖铭牌：刷白那块白矩形，再用真实字体写上品牌词"),
     Command("character clear-badge", "scripts/character/clear_badge.py",
+            "抹铭牌",
             "抹掉铭牌，产出「无标牌」素材"),
     Command("character white", "scripts/character/make_white.py",
+            "铺白底",
             "把透明底素材铺成白底（合成，不重新生成）"),
     Command("brand poses", "scripts/brand/generate_poses.py",
+            "品牌姿态",
             "生成品牌片用的点赞 / 挥手姿态素材"),
     Command("brand backgrounds", "scripts/brand/generate_backgrounds.py",
+            "品牌背景",
             "生成品牌片用的两张 AI 背景（含语义验收）"),
     Command("brand render", "scripts/brand/render_brand.py",
+            "渲染品牌片",
             "渲染品牌片头 / 片尾（2.833s，1920×1080）"),
     Command("brand audio", "scripts/brand/make_audio_brand.py",
+            "品牌音轨",
             "按配乐窗口切曲混音，产出成品音轨"),
     Command("voice measure", "scripts/voice/measure_voice.py",
+            "量音色",
             "量测参照录音的音色特征"),
     Command("voice check", "scripts/voice/check_pronunciation.py",
+            "查读音",
             "查多音字读音对不对"),
 )
 
@@ -96,6 +113,7 @@ def _usage() -> str:
         "",
         "每个命令的完整参数：aim <命令> --help",
         "（参数原样转交给脚本，退出码也是脚本的）",
+        "机器可读的能力目录：aim capabilities --json",
     ]
     return "\n".join(lines)
 
@@ -109,6 +127,72 @@ def _group_usage(group: str) -> str:
         lines.append(f"  {action.ljust(width)}  {command.summary}")
     lines += ["", f"完整参数：aim {group} <动作> --help"]
     return "\n".join(lines)
+
+
+# ── capabilities：命令表的机器可读视图 ─────────────────────────────────
+
+
+def _capabilities() -> list[dict]:
+    """命令表的目录视图（`capabilities --json` 的 `capabilities` 数组）。
+
+    **它是这张表的视图，不是另一份清单**——加命令改表，目录自动跟着变；
+    这里一个命令名都不写死（`tests/test_capabilities.py` 用「往表里塞一条假的」
+    反向验这一点）。字段名是与下游（v-people 平台）约好的那几个：
+
+    - `id` / `name` / `summary`：CLI 名、中文短名、一句话说明；
+    - `command`：argv 模板，第一个元素是 `python3` **占位**——调用方换成
+      它自己解析的解释器（与 aiv `adapter.command` 同一个约定）；
+    - `cwd`：相对**仓根**的运行目录（脚本的路径参数都以仓根为基准）；
+    - `path`：脚本的绝对位置（证据：这条能力指回哪个文件）。
+
+    **目录列全表，探针挑着探**：生成类脚本在 import 时就读模型，
+    没指着模型时连 `--help` 都答不了——那是调用方没给输入，不是缝坏了。
+    调用方（v-people 的体检）按自己要用的能力逐条探，不拿全表立靶子。
+    """
+    return [
+        {
+            "id": c.path,
+            "name": c.label,
+            "summary": c.summary,
+            "command": ["python3", c.script],
+            "cwd": ".",
+            "path": str((AIM_ROOT / c.script).resolve()),
+        }
+        for c in COMMANDS
+    ]
+
+
+def _capabilities_usage() -> str:
+    return (
+        "用法：aim capabilities [--json]\n"
+        "\n"
+        "能力目录：命令表里每条命令的机器可读声明\n"
+        "（id / 名称 / 说明 / 命令 / 运行目录 / 脚本位置）。\n"
+        "--json 给 JSON，缺省给人看。"
+    )
+
+
+def capabilities(args: list[str]) -> int:
+    """`aim capabilities`：把命令表交给机器。只读表，不跑任何脚本。"""
+    if "--help" in args:
+        print(_capabilities_usage())
+        return 0
+    as_json = "--json" in args
+    rest = [a for a in args if a != "--json"]
+    if rest:
+        print(f"不认这个参数：{' '.join(rest)}", file=sys.stderr)
+        print(_capabilities_usage(), file=sys.stderr)
+        return 2
+
+    if not as_json:
+        print("aim —— 能力目录（事实源：aimkit/cli.py 的命令表）")
+        width = max(len(c.path) for c in COMMANDS)
+        for command in COMMANDS:
+            print(f"  {command.path.ljust(width)}  {command.label}  {command.summary}")
+        return 0
+
+    print(json.dumps({"capabilities": _capabilities()}, ensure_ascii=False))
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -126,6 +210,11 @@ def main(argv: list[str] | None = None) -> int:
         # （**唯一出处**——版本号写在两处，涨版本时必有一头忘了改）。
         print(f"aim {version_mod.version()} (schema {model_mod.SCHEMA_VERSION})")
         return 0
+
+    # `capabilities` 是门面自己的视图，不派发给脚本——
+    # 它读的就是上面的命令表，进子进程反而绕一圈。
+    if argv[0] == "capabilities":
+        return capabilities(argv[1:])
 
     # `aim <组>` —— 列出这一组的动作
     if len(argv) == 1 and argv[0] in GROUPS:

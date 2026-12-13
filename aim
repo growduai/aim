@@ -11,6 +11,7 @@
     ./aim --help            # 列全部命令
     ./aim character         # 列这一组的动作
     ./aim character badge --help
+    ./aim capabilities --json  # 机器可读的能力目录（下游按它发现命令）
 
 跑法：**在仓根**（`./aim`）。仓根是脚本的基准，不是「系统里的路径」。
 """

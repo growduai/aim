@@ -5,7 +5,7 @@
 > 本仓只验自己，不验别的仓。
 
 > **这份「验收」就是测试，没有第二条独立判定路径。**
-> `acceptance/` 下只有这份 README，§一 那 25 行里，第 1 行是全套，**后面 24 行就是 24 个 pytest 文件**
+> `acceptance/` 下只有这份 README，§一 那 26 行里，第 1 行是全套，**后面 25 行就是 25 个 pytest 文件**
 > ——没有另一套脚本、另一份清单或另一个人写的判据在独立地判同一件事。
 > 这是**设计事实**，不是缺口：本仓的判据都写在 `tests/` 里，
 > 验收矩阵的作用是**把「哪条命令验什么、期望多少条」写下来**，
@@ -24,7 +24,7 @@
 **CI 那一列是 2026-12-11 实测的**（Linux / Python 3.11，仓里没有素材）。
 「本机·素材齐」那一列是**算出来的**，不是新测的：把 CI 口径下跳过的 19 条
 全当会跑（每一条 skip 都只是「这个文件在不在」那几问），
-即 `282 + 19 = 301`——**本机这一列至今没有重新实测过**
+即 `289 + 19 = 308`——**本机这一列至今没有重新实测过**
 （重新实测要联网、要消耗生成额度）。
 
 **两套数字**：**本机**跑 `./aim assets build` 把素材生成到本地之后，
@@ -33,7 +33,7 @@
 
 | # | 命令 | 跑的是什么 | Expected（本机·素材齐） | Expected（CI·无素材） |
 | --- | --- | --- | --- | --- |
-| 1 | `python3 -m pytest tests/ -q` | **全套**：模型形状、字体、形象、人格、品牌片、素材入库、**通用性**、**体检逐项结果**、**路径只有一处出处** | **301 passed / 0 skipped** | **282 passed / 19 skipped** |
+| 1 | `python3 -m pytest tests/ -q` | **全套**：模型形状、字体、形象、人格、品牌片、素材入库、**通用性**、**体检逐项结果**、**能力目录**、**路径只有一处出处** | **308 passed / 0 skipped** | **289 passed / 19 skipped** |
 | 2 | `python3 -m pytest tests/test_model.py -q` | 模型契约：形状校验、相对路径基准、`schema` 涨版、**不猜用哪个人**、底板配色、**音色参数的区间** | 26 passed | 26 passed |
 | 3 | `python3 -m pytest tests/test_build_model.py -q` | 收拢确认结论：保留原值、不编身份、坏形状不写、**核心流程（草稿 → model）走通**、**仓里那份实例是工具产出的** | 11 passed | 11 passed |
 | 4 | `python3 -m pytest tests/test_fonts.py -q` | 字体解析：族名解析、缺字探针、hinting 关掉 | 7 passed | 7 passed |
@@ -58,6 +58,7 @@
 | 23 | `python3 -m pytest tests/test_model_path_safety.py -q` | **路径安全**：路径不许越出 `model.json` 所在目录；**`person` 跟目录名一样** | 11 passed | 11 passed |
 | 24 | `python3 -m pytest tests/test_paths.py -q` | **路径只有一处出处**：素材路径全从 `aimkit/paths.py` 出；没有悬着的 helper | 8 passed | 8 passed |
 | 25 | `python3 -m pytest tests/test_acceptance_numbers.py -q` | **验收数字不许漂**：这张表的条数 == 仓里实际收集到的条数 | 7 passed | 7 passed |
+| 26 | `python3 -m pytest tests/test_capabilities.py -q` | **能力目录**：`capabilities --json` 是命令表的视图不是手抄（往表里塞假的，目录跟着变）；每条能力带全契约字段、`command` 指到的脚本真在；门面答 `--json` **不依赖模型**（目录是只读视图，要指着模型才能看目录，体检就变成了先装这个人） | 7 passed | 7 passed |
 
 **每条命令都在仓根跑。**
 
