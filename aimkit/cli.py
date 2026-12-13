@@ -38,13 +38,19 @@ class Command:
     script: str        # 相对仓根的脚本路径
     label: str         # 中文短名（能力目录的 `name` 字段用它）
     summary: str       # 一句话：它是干什么的
+    run: bool = False  # 接不接受运行信封（`aim run`，§engine.run/1）
 
 
 #: 命令表。**每个带 `__main__` 的脚本都要在这儿**（`tests/test_cli.py` 盯着）。
+#:
+#: `run: True` 的只有 `doctor`：只读、不耗额度，敢让机器一条请求就跑。
+#: 生成类（消耗生成额度）、素材类（写文件）一律 False——
+#: 「不接受」要说在明面上，别让下游对着目录猜。
 COMMANDS: tuple[Command, ...] = (
     Command("doctor", "scripts/doctor.py",
             "体检",
-            "体检：这个人的契约与素材齐不齐（只报告，不改）"),
+            "体检：这个人的契约与素材齐不齐（只报告，不改）",
+            run=True),
     Command("model build", "scripts/build_model.py",
             "建模",
             "把确认结论归一化成 model.json（校验通过才写）"),
@@ -114,6 +120,7 @@ def _usage() -> str:
         "每个命令的完整参数：aim <命令> --help",
         "（参数原样转交给脚本，退出码也是脚本的）",
         "机器可读的能力目录：aim capabilities --json",
+        "机器可读的运行信封：aim run --request R --result X",
     ]
     return "\n".join(lines)
 
@@ -143,7 +150,10 @@ def _capabilities() -> list[dict]:
     - `command`：argv 模板，第一个元素是 `python3` **占位**——调用方换成
       它自己解析的解释器（与 aiv `adapter.command` 同一个约定）；
     - `cwd`：相对**仓根**的运行目录（脚本的路径参数都以仓根为基准）；
-    - `path`：脚本的绝对位置（证据：这条能力指回哪个文件）。
+    - `path`：脚本的绝对位置（证据：这条能力指回哪个文件）；
+    - `run`：接不接受运行信封（`aim run`，engine.run/1）——`True` 的
+      只读、不耗额度；`False` 的不在适配表里，信封当场拒绝。
+      **缺省 False**：新命令先说「不收」，敢收的逐条放开。
 
     **目录列全表，探针挑着探**：生成类脚本在 import 时就读模型，
     没指着模型时连 `--help` 都答不了——那是调用方没给输入，不是缝坏了。
@@ -157,6 +167,7 @@ def _capabilities() -> list[dict]:
             "command": ["python3", c.script],
             "cwd": ".",
             "path": str((AIM_ROOT / c.script).resolve()),
+            "run": c.run,
         }
         for c in COMMANDS
     ]
@@ -195,6 +206,36 @@ def capabilities(args: list[str]) -> int:
     return 0
 
 
+# ── run：统一运行信封 ──────────────────────────────────────────────────
+
+
+def run_command(args: list[str]) -> int:
+    """`aim run`：统一运行信封（实现与形状在 `aimkit/run.py`）。"""
+    from . import run as run_mod  # 门面按需加载：不跑 run 不 import 它
+
+    if "--help" in args:
+        print(run_mod.用法())
+        return 0
+    请求 = None
+    结果 = None
+    rest = list(args)
+    while rest:
+        参数 = rest.pop(0)
+        if 参数 == "--request" and rest:
+            请求 = rest.pop(0)
+        elif 参数 == "--result" and rest:
+            结果 = rest.pop(0)
+        else:
+            print(f"不认这个参数：{参数}", file=sys.stderr)
+            print(run_mod.用法(), file=sys.stderr)
+            return 2
+    if not 请求 or not 结果:
+        print("run 要 --request 与 --result 各一份", file=sys.stderr)
+        print(run_mod.用法(), file=sys.stderr)
+        return 2
+    return run_mod.execute(请求, 结果)
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
 
@@ -211,10 +252,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"aim {version_mod.version()} (schema {model_mod.SCHEMA_VERSION})")
         return 0
 
-    # `capabilities` 是门面自己的视图，不派发给脚本——
-    # 它读的就是上面的命令表，进子进程反而绕一圈。
+    # `capabilities` 与 `run` 是门面自己的事，不派发给脚本——
+    # 前者读的就是上面的命令表；后者按引擎的适配表跑（aimkit/run.py），
+    # 都进子进程反而绕一圈。
     if argv[0] == "capabilities":
         return capabilities(argv[1:])
+    if argv[0] == "run":
+        return run_command(argv[1:])
 
     # `aim <组>` —— 列出这一组的动作
     if len(argv) == 1 and argv[0] in GROUPS:

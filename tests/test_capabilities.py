@@ -33,7 +33,9 @@ AIM_ROOT = paths.AIM_ROOT
 AIM_CMD = AIM_ROOT / "aim"
 
 #: 与 v-people 平台约好的字段：一条能力缺一个，下游就少拼一块探针。
-CONTRACT_FIELDS = {"id", "name", "summary", "command", "cwd", "path"}
+#: `run` 是接不接受运行信封（`aim run`）——下游的体检按它决定
+#: 「这条缝跑在不在信封上」，少了它下游只能说「不知道」。
+CONTRACT_FIELDS = {"id", "name", "summary", "command", "cwd", "path", "run"}
 
 
 def _run_facade(*args: str) -> subprocess.CompletedProcess:

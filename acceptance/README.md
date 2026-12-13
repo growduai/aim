@@ -5,7 +5,7 @@
 > 本仓只验自己，不验别的仓。
 
 > **这份「验收」就是测试，没有第二条独立判定路径。**
-> `acceptance/` 下只有这份 README，§一 那 26 行里，第 1 行是全套，**后面 25 行就是 25 个 pytest 文件**
+> `acceptance/` 下只有这份 README，§一 那 27 行里，第 1 行是全套，**后面 26 行就是 26 个 pytest 文件**
 > ——没有另一套脚本、另一份清单或另一个人写的判据在独立地判同一件事。
 > 这是**设计事实**，不是缺口：本仓的判据都写在 `tests/` 里，
 > 验收矩阵的作用是**把「哪条命令验什么、期望多少条」写下来**，
@@ -21,10 +21,12 @@
 
 ## 一、命令与 Expected
 
-**CI 那一列是 2026-12-11 实测的**（Linux / Python 3.11，仓里没有素材）。
+**CI 那一列 2026-12-11 实测过一次**（Linux / Python 3.11，仓里没有素材），
+之后新增的文件按同一条算术跟着仓走：条数用 `pytest --collect-only` 数，
+skip 拆分看它依不依赖素材。
 「本机·素材齐」那一列是**算出来的**，不是新测的：把 CI 口径下跳过的 19 条
 全当会跑（每一条 skip 都只是「这个文件在不在」那几问），
-即 `289 + 19 = 308`——**本机这一列至今没有重新实测过**
+即 `300 + 19 = 319`——**本机这一列至今没有重新实测过**
 （重新实测要联网、要消耗生成额度）。
 
 **两套数字**：**本机**跑 `./aim assets build` 把素材生成到本地之后，
@@ -33,7 +35,7 @@
 
 | # | 命令 | 跑的是什么 | Expected（本机·素材齐） | Expected（CI·无素材） |
 | --- | --- | --- | --- | --- |
-| 1 | `python3 -m pytest tests/ -q` | **全套**：模型形状、字体、形象、人格、品牌片、素材入库、**通用性**、**体检逐项结果**、**能力目录**、**路径只有一处出处** | **308 passed / 0 skipped** | **289 passed / 19 skipped** |
+| 1 | `python3 -m pytest tests/ -q` | **全套**：模型形状、字体、形象、人格、品牌片、素材入库、**通用性**、**体检逐项结果**、**能力目录**、**运行信封**、**路径只有一处出处** | **319 passed / 0 skipped** | **300 passed / 19 skipped** |
 | 2 | `python3 -m pytest tests/test_model.py -q` | 模型契约：形状校验、相对路径基准、`schema` 涨版、**不猜用哪个人**、底板配色、**音色参数的区间** | 26 passed | 26 passed |
 | 3 | `python3 -m pytest tests/test_build_model.py -q` | 收拢确认结论：保留原值、不编身份、坏形状不写、**核心流程（草稿 → model）走通**、**仓里那份实例是工具产出的** | 11 passed | 11 passed |
 | 4 | `python3 -m pytest tests/test_fonts.py -q` | 字体解析：族名解析、缺字探针、hinting 关掉 | 7 passed | 7 passed |
@@ -59,6 +61,7 @@
 | 24 | `python3 -m pytest tests/test_paths.py -q` | **路径只有一处出处**：素材路径全从 `aimkit/paths.py` 出；没有悬着的 helper | 8 passed | 8 passed |
 | 25 | `python3 -m pytest tests/test_acceptance_numbers.py -q` | **验收数字不许漂**：这张表的条数 == 仓里实际收集到的条数 | 7 passed | 7 passed |
 | 26 | `python3 -m pytest tests/test_capabilities.py -q` | **能力目录**：`capabilities --json` 是命令表的视图不是手抄（往表里塞假的，目录跟着变）；每条能力带全契约字段、`command` 指到的脚本真在；门面答 `--json` **不依赖模型**（目录是只读视图，要指着模型才能看目录，体检就变成了先装这个人） | 7 passed | 7 passed |
+| 27 | `python3 -m pytest tests/test_run.py -q` | **运行信封**：`aim run --request/--result`——请求坏了也交 `usage` 结果；**aim 的码是它自己那份**（doctor 的 `1` 是体检结论，信封说 ok、码原样、结论在 `report`；`2` 契约读不了才是 precondition）；严进（schema/engine/键/参数）；**生成类不收信封**（耗额度的动作不给一键入口）；目录的 `run` 标志与适配表一致 | 11 passed | 11 passed |
 
 **每条命令都在仓根跑。**
 
@@ -68,7 +71,7 @@
 每条 skip 都带一句原因，不静默跳过。
 
 **本机跑 `./aim assets build` 把素材生成出来，那 19 条就全变真跑**
-（301 passed / 0 skipped）。见 [`docs/本地素材回路.md`](../docs/本地素材回路.md)。
+（319 passed / 0 skipped）。见 [`docs/本地素材回路.md`](../docs/本地素材回路.md)。
 
 **守卫看的是「条数」，不是「passed / skipped 的拆分」。**
 拆分是**机器状态**：素材生成出来了，那 19 条 skip 就变成 pass——
