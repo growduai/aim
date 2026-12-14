@@ -30,15 +30,47 @@ from . import paths
 AIM_ROOT = paths.AIM_ROOT
 
 
+#: 幂等词表——「重跑一次会怎样」。下游的恢复流程按它决定能不能自动重试：
+#: - `read-only`：只读不写，重跑不改任何东西；
+#: - `overwrite`：重写**自己声明的那份产物**（本地确定性），重跑安全；
+#: - `once`：有外部代价（耗额度、对外写），重跑等于再来一次，
+#:   恢复流程不许自动重试。
+幂等词表 = ("read-only", "overwrite", "once")
+
+#: 审批词表——「跑它要不要人批准」。信封只收 `none` 的：
+#: 耗生成额度（`quota`）与对外写（`external`）的动作要人批准，
+#: 引擎不给「一条请求就发出去」的机器入口（`run: false` 就是它的影子）。
+审批词表 = ("none", "quota", "external")
+
+#: 产物的形态词表——与运行信封结果 `artifacts` 的 `kind` 同一份词汇，
+#: 这里不另造第三个词。
+产物形态词表 = ("file", "directory")
+
+
 @dataclass(frozen=True)
 class Command:
-    """一条命令：叫什么、跑哪个脚本、叫什么名、干什么。"""
+    """一条命令：叫什么、跑哪个脚本、叫什么名、干什么，
+    以及契约的后四格——**吃什么、交什么、重跑会怎样、要不要人批准**。
+
+    后四格是能力目录的**完整契约**（下游 v-people 的体检按它核对缝）：
+    引擎是这些事实的**权威出处**，下游不再用注释或硬编码顶替。
+    """
 
     path: str          # CLI 上的名字，如 "character badge"
     script: str        # 相对仓根的脚本路径
     label: str         # 中文短名（能力目录的 `name` 字段用它）
     summary: str       # 一句话：它是干什么的
     run: bool = False  # 接不接受运行信封（`aim run`，§engine.run/1）
+    # 信封请求里**必给**的输入名（按名字认输入，位置无关）。留空表是给
+    # 不接受信封的能力——它们的输入是 argv 与 `--help`，不冒充信封的
+    # 名字（没接信封还写输入名，等于替一个不存在的请求说话）。
+    inputs: tuple[str, ...] = ()
+    # 成功时交出的产物（名字与形态）。doctor 只出报告（结果里的
+    # `report`），没有产物可声明；生成类跑完写素材文件，声明等信封
+    # 收它那天再加——现在写是替不存在的请求说话。
+    outputs: tuple[tuple[str, str], ...] = ()
+    idempotency: str = "read-only"  # 幂等词表里的一个
+    approval: str = "none"          # 审批词表里的一个
 
 
 #: 命令表。**每个带 `__main__` 的脚本都要在这儿**（`tests/test_cli.py` 盯着）。
@@ -46,47 +78,68 @@ class Command:
 #: `run: True` 的只有 `doctor`：只读、不耗额度，敢让机器一条请求就跑。
 #: 生成类（消耗生成额度）、素材类（写文件）一律 False——
 #: 「不接受」要说在明面上，别让下游对着目录猜。
+#: 契约四格与信封是同一份事实：`inputs` 的名字就是 `aim run` 按名字认的
+#: 那个（`run.py` 不另抄）；审批与幂等按各脚本**真实的行为**标——
+#: 耗额度的是 `quota` 加 `once`，本地写文件的是 `overwrite`，只读的 `read-only`。
 COMMANDS: tuple[Command, ...] = (
     Command("doctor", "scripts/doctor.py",
             "体检",
             "体检：这个人的契约与素材齐不齐（只报告，不改）",
-            run=True),
+            run=True,
+            inputs=("契约",)),
     Command("model build", "scripts/build_model.py",
             "建模",
-            "把确认结论归一化成 model.json（校验通过才写）"),
+            "把确认结论归一化成 model.json（校验通过才写）",
+            idempotency="overwrite"),
     Command("font install", "scripts/install_font.py",
             "装字体",
-            "装内置字体子集（跨机版式一致靠它）"),
+            "装内置字体子集（跨机版式一致靠它）",
+            idempotency="overwrite"),
     Command("assets build", "scripts/build_assets.py",
             "素材回路",
-            "按依赖顺序把这个人的素材在本地生成出来（素材不入库）"),
+            "按依赖顺序把这个人的素材在本地生成出来（素材不入库）",
+            idempotency="overwrite",
+            approval="quota"),
     Command("character generate", "scripts/character/generate_character.py",
             "生成主形象",
-            "从形象原型生成主形象与 6 姿态表（消耗生成额度）"),
+            "从形象原型生成主形象与 6 姿态表（消耗生成额度）",
+            idempotency="once",
+            approval="quota"),
     Command("character glasses", "scripts/character/add_glasses.py",
             "戴眼镜",
-            "给形象戴眼镜（没声明眼镜就整体跳过）"),
+            "给形象戴眼镜（没声明眼镜就整体跳过）",
+            idempotency="once",
+            approval="quota"),
     Command("character badge", "scripts/character/stamp_badge.py",
             "盖铭牌",
-            "盖铭牌：刷白那块白矩形，再用真实字体写上品牌词"),
+            "盖铭牌：刷白那块白矩形，再用真实字体写上品牌词",
+            idempotency="overwrite"),
     Command("character clear-badge", "scripts/character/clear_badge.py",
             "抹铭牌",
-            "抹掉铭牌，产出「无标牌」素材"),
+            "抹掉铭牌，产出「无标牌」素材",
+            idempotency="overwrite"),
     Command("character white", "scripts/character/make_white.py",
             "铺白底",
-            "把透明底素材铺成白底（合成，不重新生成）"),
+            "把透明底素材铺成白底（合成，不重新生成）",
+            idempotency="overwrite"),
     Command("brand poses", "scripts/brand/generate_poses.py",
             "品牌姿态",
-            "生成品牌片用的点赞 / 挥手姿态素材"),
+            "生成品牌片用的点赞 / 挥手姿态素材",
+            idempotency="once",
+            approval="quota"),
     Command("brand backgrounds", "scripts/brand/generate_backgrounds.py",
             "品牌背景",
-            "生成品牌片用的两张 AI 背景（含语义验收）"),
+            "生成品牌片用的两张 AI 背景（含语义验收）",
+            idempotency="once",
+            approval="quota"),
     Command("brand render", "scripts/brand/render_brand.py",
             "渲染品牌片",
-            "渲染品牌片头 / 片尾（2.833s，1920×1080）"),
+            "渲染品牌片头 / 片尾（2.833s，1920×1080）",
+            idempotency="overwrite"),
     Command("brand audio", "scripts/brand/make_audio_brand.py",
             "品牌音轨",
-            "按配乐窗口切曲混音，产出成品音轨"),
+            "按配乐窗口切曲混音，产出成品音轨",
+            idempotency="overwrite"),
     Command("voice measure", "scripts/voice/measure_voice.py",
             "量音色",
             "量测参照录音的音色特征"),
@@ -103,7 +156,8 @@ GROUPS = tuple(dict.fromkeys(
 ))
 
 
-def _find(name: str) -> Command | None:
+def 找能力(name: str) -> Command | None:
+    """按 CLI 名取一条命令声明（门面派发与运行信封共用这一个入口）。"""
     for command in COMMANDS:
         if command.path == name:
             return command
@@ -153,7 +207,13 @@ def _capabilities() -> list[dict]:
     - `path`：脚本的绝对位置（证据：这条能力指回哪个文件）；
     - `run`：接不接受运行信封（`aim run`，engine.run/1）——`True` 的
       只读、不耗额度；`False` 的不在适配表里，信封当场拒绝。
-      **缺省 False**：新命令先说「不收」，敢收的逐条放开。
+      **缺省 False**：新命令先说「不收」，敢收的逐条放开；
+    - `inputs`：信封请求里**必给**的输入名——`aim run` 按名字认输入，
+      名单就是从这张表取的（`run.py` 不另抄一份）；
+    - `outputs`：成功时交出的产物（名字与形态）——doctor 只出报告
+      （结果里的 `report`），没有产物可声明；
+    - `idempotency` / `approval`：重跑会怎样、跑它要不要人批准——
+      下游的恢复流程与治理闸按它决定，不用读本仓的注释。
 
     **目录列全表，探针挑着探**：生成类脚本在 import 时就读模型，
     没指着模型时连 `--help` 都答不了——那是调用方没给输入，不是缝坏了。
@@ -168,6 +228,13 @@ def _capabilities() -> list[dict]:
             "cwd": ".",
             "path": str((AIM_ROOT / c.script).resolve()),
             "run": c.run,
+            "inputs": [{"name": 名字} for 名字 in c.inputs],
+            "outputs": [
+                {"name": 名字, "kind": 形态}
+                for 名字, 形态 in c.outputs
+            ],
+            "idempotency": c.idempotency,
+            "approval": c.approval,
         }
         for c in COMMANDS
     ]
@@ -178,7 +245,8 @@ def _capabilities_usage() -> str:
         "用法：aim capabilities [--json]\n"
         "\n"
         "能力目录：命令表里每条命令的机器可读声明\n"
-        "（id / 名称 / 说明 / 命令 / 运行目录 / 脚本位置）。\n"
+        "（id / 名称 / 说明 / 命令 / 运行目录 / 脚本位置，\n"
+        "以及契约四格：输入名 / 产物 / 幂等 / 审批）。\n"
         "--json 给 JSON，缺省给人看。"
     )
 
@@ -199,7 +267,10 @@ def capabilities(args: list[str]) -> int:
         print("aim —— 能力目录（事实源：aimkit/cli.py 的命令表）")
         width = max(len(c.path) for c in COMMANDS)
         for command in COMMANDS:
-            print(f"  {command.path.ljust(width)}  {command.label}  {command.summary}")
+            # 审批不是 none 的当场标出来：人看目录时该一眼看到
+            # 「这条要人批准」，不能只有机器读的 JSON 里才有。
+            批 = "" if command.approval == "none" else f"（要人批准：{command.approval}）"
+            print(f"  {command.path.ljust(width)}  {command.label}  {command.summary}{批}")
         return 0
 
     print(json.dumps({"capabilities": _capabilities()}, ensure_ascii=False))
@@ -267,14 +338,14 @@ def main(argv: list[str] | None = None) -> int:
 
     # `aim <组> <动作>` —— 找到一个命令
     if len(argv) >= 2 and argv[0] in GROUPS:
-        command = _find(f"{argv[0]} {argv[1]}")
+        command = 找能力(f"{argv[0]} {argv[1]}")
         if command is None:
             print(f"没有这个命令：aim {argv[0]} {argv[1]}", file=sys.stderr)
             print(_group_usage(argv[0]), file=sys.stderr)
             return 2
         rest = argv[2:]
     else:
-        command = _find(argv[0])
+        command = 找能力(argv[0])
         if command is None:
             print(f"没有这个命令：{argv[0]}", file=sys.stderr)
             print(_usage(), file=sys.stderr)

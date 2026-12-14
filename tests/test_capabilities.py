@@ -35,7 +35,13 @@ AIM_CMD = AIM_ROOT / "aim"
 #: 与 v-people 平台约好的字段：一条能力缺一个，下游就少拼一块探针。
 #: `run` 是接不接受运行信封（`aim run`）——下游的体检按它决定
 #: 「这条缝跑在不在信封上」，少了它下游只能说「不知道」。
-CONTRACT_FIELDS = {"id", "name", "summary", "command", "cwd", "path", "run"}
+#: 契约四格（inputs / outputs / idempotency / approval）是能力的完整契约：
+#: 下游的体检按它核对缝、恢复流程按它定重跑、治理闸按它定审批，
+#: 不再读本仓的注释或硬编码顶替。
+CONTRACT_FIELDS = {
+    "id", "name", "summary", "command", "cwd", "path", "run",
+    "inputs", "outputs", "idempotency", "approval",
+}
 
 
 def _run_facade(*args: str) -> subprocess.CompletedProcess:
@@ -113,6 +119,63 @@ def test_every_entry_carries_the_contract_fields():
         assert Path(entry["path"]) == script.resolve(), (
             f"{entry['id']} 的 path 与 command 指的不是同一个文件"
         )
+
+
+def test_contract_fields_use_the_agreed_vocabularies():
+    """契约四格的词汇是**闭集**：下游按词对缝，冒出没约过的词就是缝坏了。
+
+    幂等与审批的词表在 `cli.py`（有注释的那份是唯一出处）；
+    产物的形态词表与信封结果 `artifacts` 的 `kind` 同一份。
+    """
+    for entry in _catalog_from_facade():
+        哪里 = entry["id"]
+        assert entry["idempotency"] in cli_mod.幂等词表, (
+            f"{哪里} 的 idempotency 不在词表里：{entry['idempotency']!r}"
+        )
+        assert entry["approval"] in cli_mod.审批词表, (
+            f"{哪里} 的 approval 不在词表里：{entry['approval']!r}"
+        )
+        for 一条 in entry["inputs"]:
+            assert set(一条) == {"name"} and 一条["name"].strip(), (
+                f"{哪里} 的 inputs 每条只要一个非空 name：{一条}"
+            )
+        for 一条 in entry["outputs"]:
+            assert set(一条) == {"name", "kind"}, (
+                f"{哪里} 的 outputs 每条要 name 与 kind：{一条}"
+            )
+            assert 一条["kind"] in cli_mod.产物形态词表, (
+                f"{哪里} 的产物形态不在词表里：{一条['kind']!r}"
+            )
+
+
+def test_the_envelope_only_takes_approval_none():
+    """**信封只收 `approval == "none"` 的能力**——治理规则长在数据上。
+
+    耗生成额度与对外写的动作要人批准，引擎不给「一条请求就跑」的
+    机器入口；这条话今天写在注释里，目录收了 approval 之后它就是
+    **可核的**：哪天有人给耗额度的能力标了 `run: true`，这条当场红。
+    """
+    for entry in _catalog_from_facade():
+        if entry["run"]:
+            assert entry["approval"] == "none", (
+                f"{entry['id']} 接受信封但审批声明是 {entry['approval']!r}——"
+                "信封只收不要人批准的能力"
+            )
+
+
+def test_quota_capabilities_declare_once_and_quota():
+    """耗生成额度的能力如实标 `once` + `quota`：重跑等于再花一次钱。
+
+    下游的恢复流程按 `once` 拦自动重试（重跑一次额度双倍），
+    治理闸按 `quota` 要人批准。标轻了（`overwrite` / `none`），
+    下游就会替用户把钱花了。
+    """
+    for 标识 in ("character generate", "character glasses",
+                 "brand poses", "brand backgrounds"):
+        entry = next(e for e in _catalog_from_facade() if e["id"] == 标识)
+        assert entry["approval"] == "quota", f"{标识} 消耗生成额度，审批该是 quota"
+        assert entry["idempotency"] == "once", f"{标识} 重跑要再花额度，幂等该是 once"
+        assert entry["run"] is False, f"{标识} 不接受信封"
 
 
 def test_the_text_mode_lists_every_command():

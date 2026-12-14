@@ -46,8 +46,8 @@ skill 与 agent 在**独立分发包**里（**不在本仓**）——本仓是�
 | **建模** | `scripts/build_model.py` | 把确认结论归一化成 `model.json`（**校验通过才写**，不编身份值） | `python3 -m pytest tests/test_build_model.py -q` |
 | **可复用件** | `aimkit/` | `model.py`（读模型）、`look.py`（形象规格与配色）、`paths.py`（路径常量）、`fonts.py`（字体解析）、`cli.py`（命令表）、`version.py`（程序版本号） | `python3 -m pytest tests/ -q` |
 | **命令行入口** | `aim` + `aimkit/cli.py` | **一个入口** `aim <阶段> <动作>`——命令表指向现有脚本，参数与退出码原样转交（**实现只有一份**） | `python3 -m pytest tests/test_cli.py -q` |
-| **能力目录** | `aim capabilities` | 命令表的**机器可读视图**（id / 名称 / 说明 / 命令 / 运行目录 / 脚本位置 / 接不接受运行信封），下游按它发现能力。**目录列全表，探针挑着探**——生成类脚本 import 时就读模型，没指着模型连 `--help` 都答不了；那是调用方没给输入，不是缝坏了 | `python3 -m pytest tests/test_capabilities.py -q` |
-| **运行信封** | `aim run` | **一次调用一份机器可读的账**：`engine.run/1` 请求跑一条能力，`engine.result/1` 结果（状态用契约层四个词、退出码原样、doctor 的体检报告在 `report`）。**码是码、跑是跑**：doctor 的 `1` 是体检结论（缺素材，渲染会降级），信封说 ok——把结论当失败，调用方会把该继续的导出掐断。**只登敢让机器一条请求就跑的能力**（doctor 只读、不耗额度；生成类 `run: false`） | `python3 -m pytest tests/test_run.py -q` |
+| **能力目录** | `aim capabilities` | 命令表的**机器可读视图**（id / 名称 / 说明 / 命令 / 运行目录 / 脚本位置 / 接不接受运行信封，外加契约四格：输入名 / 产物 / 幂等 / 审批），下游按它发现能力。**目录列全表，探针挑着探**——生成类脚本 import 时就读模型，没指着模型连 `--help` 都答不了；那是调用方没给输入，不是缝坏了 | `python3 -m pytest tests/test_capabilities.py -q` |
+| **运行信封** | `aim run` | **一次调用一份机器可读的账**：`engine.run/1` 请求跑一条能力，`engine.result/1` 结果（状态用契约层四个词、退出码原样、doctor 的体检报告在 `report`）。**码是码、跑是跑**：doctor 的 `1` 是体检结论（缺素材，渲染会降级），信封说 ok——把结论当失败，调用方会把该继续的导出掐断。**只登敢让机器一条请求就跑的能力**（doctor 只读、不耗额度；生成类 `run: false`、审批 `quota`——**信封只收 `approval: none` 的能力**；信封的输入名读命令表，不另抄） | `python3 -m pytest tests/test_run.py -q` |
 | **形象** | `scripts/character/` | 生成主形象、戴眼镜、合成白底 | `python3 -m pytest tests/test_character.py -q` |
 | **形象素材** | `scripts/character/` | 眼镜图与主形象的位置对不对、是不是模型说的那份 | `python3 -m pytest tests/test_character_assets.py tests/test_glasses_assets.py -q` |
 | **铭牌** | `scripts/character/` | 盖铭牌（`stamp_badge.py`）、抹铭牌（`clear_badge.py`）——找铭牌那块白矩形靠 `scipy.ndimage` | `python3 -m pytest tests/test_stamp_badge.py tests/test_clear_badge.py -q` |

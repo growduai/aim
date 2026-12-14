@@ -57,7 +57,8 @@
   就没有 job 可查；这不是缺，是边界。
 - **只登「敢让机器一条请求就跑」的能力**：适配表里只有 `doctor`
   （只读、不消耗额度）。生成类脚本消耗生成额度、素材类会写文件，
-  目录里它们标 `run: false`——不在适配表里，信封当场拒绝。
+  目录里它们标 `run: false`、审批 `quota`——**信封只收
+  `approval == "none"` 的能力**，不在适配表里，信封当场拒绝。
 - **请求坏了也交一份结果**：调用方的流程以 `result.json` 为准——
   只要命令行的 `--request`/`--result` 给对了，哪怕请求内容全错，
   也写一份 `status: usage` 的结果再退 1，不留调用方对着空文件猜。
@@ -71,6 +72,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from . import cli
 from .paths import AIM_ROOT
 
 REQUEST_SCHEMA = "engine.run/1"
@@ -88,11 +90,22 @@ class 信封错误(Exception):
 
 @dataclass(frozen=True)
 class 适配:
-    """一条 run 能力的接法：收哪些输入、出不出报告、argv 怎么拼。"""
+    """一条 run 能力的接法：收哪些输入、出不出报告、argv 怎么拼。
+
+    **输入名住在命令表里**（`cli.py` 的契约四格），接法只管把它拼进
+    argv——信封与目录是同一份事实，不各说各话。
+    """
 
     capability: str
     出报告: bool
-    拼argv: Callable[[dict], list[str]]
+    拼argv: Callable[[dict, cli.Command], list[str]]
+
+    @property
+    def 声明(self) -> cli.Command:
+        """这条能力在命令表里的声明（目录与信封的共同出处）。"""
+        命令 = cli.找能力(self.capability)
+        assert 命令 is not None, f"适配表里的 {self.capability!r} 不在命令表里"
+        return 命令
 
 
 def _输入路径(请求: dict, 名字: str) -> Path:
@@ -115,9 +128,9 @@ def _输入路径(请求: dict, 名字: str) -> Path:
     raise 信封错误(f"inputs 里没有名字为 {名字!r} 的输入")
 
 
-def _拼体检argv(请求: dict) -> list[str]:
-    """体检：输入 `契约` → 位置参数（doctor 与直调同形——实现只有一份）。"""
-    return ["python3", "scripts/doctor.py", str(_输入路径(请求, "契约"))]
+def _拼体检argv(请求: dict, 声明: cli.Command) -> list[str]:
+    """体检：目录声明的第一个输入 → 位置参数（doctor 与直调同形）。"""
+    return ["python3", "scripts/doctor.py", str(_输入路径(请求, 声明.inputs[0]))]
 
 
 #: run 能力。**只登敢让机器一条请求就跑的**：doctor 只读、不耗额度。
@@ -200,7 +213,7 @@ def execute(request路径: str, result路径: str) -> int:
         if 请求.get("task") is not None:
             结果["task"] = 请求["task"]
         proc = subprocess.run(
-            [sys.executable, *适配项.拼argv(请求)[1:]],
+            [sys.executable, *适配项.拼argv(请求, 适配项.声明)[1:]],
             cwd=str(AIM_ROOT),
             capture_output=True,
             text=True,

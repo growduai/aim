@@ -22,6 +22,7 @@
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import subprocess
 import sys
@@ -191,6 +192,31 @@ def test_a_missing_input_is_named(tmp_path: Path) -> None:
     assert proc.returncode == 1
     parsed = _读结果(result)
     assert any("契约" in 行 for 行 in parsed["diagnostics"])
+
+
+def test_the_envelope_follows_the_table_not_a_hardcoded_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """信封的输入名读**命令表**——与目录是同一份声明。
+
+    **反向验证**：把表里的输入名改掉，信封的行为得跟着变——
+    这个名字要是在 run.py 里手抄了一份，改表就不起作用，这条当场红。
+    目录说收什么输入，调用方（v-people）照着拼请求；
+    信封与目录各说各话，缝就是两套，漂移只是时间问题。
+    """
+    旧 = cli_mod.找能力("doctor")
+    assert 旧 is not None
+    改名 = dataclasses.replace(旧, inputs=("别的名",))
+    monkeypatch.setattr(cli_mod, "COMMANDS", (改名,))
+
+    # **进程内跑**（execute）：monkeypatch 传不进子进程——
+    # 验的是「信封读表」，不是「子进程读盘上的表」。
+    result = tmp_path / "result.json"
+    码 = run_mod.execute(str(_request(tmp_path)), str(result))
+    assert 码 == 1, f"表里改了输入名，旧请求该被拒：{码}"
+    parsed = _读结果(result)
+    assert parsed["status"] == "usage"
+    assert any("别的名" in 行 for 行 in parsed["diagnostics"]), parsed["diagnostics"]
 
 
 def test_generation_capabilities_do_not_take_the_envelope(tmp_path: Path) -> None:
