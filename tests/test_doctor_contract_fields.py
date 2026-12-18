@@ -24,7 +24,7 @@ from aimkit import model as model_mod
 
 from _scripts import load_script
 
-#: 下游（v-people 平台）判的那一套软缺项——**判据要写成一样的**。
+#: 下游（aip 平台）判的那一套软缺项——**判据要写成一样的**。
 #: 前九条归「契约段」这组（只报不挡），后两条归「形象规格」那组
 #: （既有口径：空即缺，且本来就挡着退出码）。
 SOFT_FIELDS = [

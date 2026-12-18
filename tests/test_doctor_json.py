@@ -172,7 +172,7 @@ def test_a_contract_outside_this_repo_layout_is_unknown(doctor, capsys, tmp_path
     """契约**不在本仓布局**里时，「person = 目录名」那条**判不了**——
     报 `unknown`，不猜。
 
-    下游（v-people 平台）把契约导到 `data/works/model.json`，目录名
+    下游（aip 平台）把契约导到 `data/works/model.json`，目录名
     不是人的标识——那条约定套不上它，但那份契约好好的。
     """
     works = tmp_path / "works"
