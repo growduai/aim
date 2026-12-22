@@ -1,6 +1,6 @@
 """**能力目录**要站得住：它是命令表的视图，不是另一份清单。
 
-**为什么这是条守卫**：`aim capabilities --json` 是给**下游**（aip 平台）
+**为什么这是条守卫**：`aim capabilities --json` 是给**下游**
 读的——它按这份 JSON 发现本仓的能力、拼探针的 argv。字段名与形状是
 **跨仓契约**：这边改一个键名，那边解析就红；反过来，那边要的键这边
 忘了给，能力就从目录里"消失"了。
@@ -32,7 +32,7 @@ from aimkit import paths
 AIM_ROOT = paths.AIM_ROOT
 AIM_CMD = AIM_ROOT / "aim"
 
-#: 与 aip 平台约好的字段：一条能力缺一个，下游就少拼一块探针。
+#: 与下游约好的字段：一条能力缺一个，下游就少拼一块探针。
 #: `run` 是接不接受运行信封（`aim run`）——下游的体检按它决定
 #: 「这条缝跑在不在信封上」，少了它下游只能说「不知道」。
 #: 契约四格（inputs / outputs / idempotency / approval）是能力的完整契约：
