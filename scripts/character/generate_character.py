@@ -64,6 +64,21 @@ PERSON_ROOT = aim_paths.person_assets_dir(SLUG)
 # 形象原型参考图：使用者的素材，路径写在模型里。**没配 = 不跑这个脚本。**
 SOURCE_IMAGE = _MODEL.asset("source")
 
+#: 参考图的 mime type **按文件后缀给**——写死 `image/jpeg` 的话，
+#: 原型图换成 PNG（`character source` 生成的就是 PNG）就名不副实：
+#: 上传的是 PNG 字节却报 jpeg，服务端会按错的类型处理。
+_MIME_BY_SUFFIX = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+}
+
+
+def _mime_of(path: Path) -> str:
+    """图片的 mime type（按后缀；不认识就当 PNG）。"""
+    return _MIME_BY_SUFFIX.get(path.suffix.lower(), "image/png")
+
 
 def _identity_sentence() -> str:
     """身份那一句——**只写模型里有的**。
@@ -188,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
     print("生成主形象（白底）…")
     res = call("connector__matrix__generate_image", {"requests": [{
         "prompt": CHARACTER_PROMPT,
-        "reference_images": [{"url": ref, "mime_type": "image/jpeg"}],
+        "reference_images": [{"url": ref, "mime_type": _mime_of(SOURCE_IMAGE)}],
         "aspect_ratio": "1:1", "area": "2K", "output_format": "png",
         "output_file": f"{SLUG}_character_2k.png", "n": 1,
     }]})

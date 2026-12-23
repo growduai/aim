@@ -68,7 +68,7 @@
     }
   },
   "assets": {
-    "source": "assets/character/growdu2.jpeg",
+    "source": "assets/character/growdu_source.png",
     "mascot": "assets/character/growdu_character_2k_nobg.png",
     "mascot_plain": "assets/character/growdu_character_2k_nobg_nobadge.png",
     "avatar": "assets/character/growdu_avatar.png",

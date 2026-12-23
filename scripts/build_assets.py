@@ -86,6 +86,8 @@ class Step:
 #: 3. **`character badge` 排在 `brand poses` 之后**——盖章要把**这个人的
 #:    全部素材**盖一遍，姿态图是 `brand poses` 才生成的；排在它前面，
 #:    姿态图压根还不存在，那一步永远盖不到它。
+#: 4. **`character avatar` 排在 `character badge` 之后**——头像是从**盖好章的**
+#:    立绘上裁下来的；排在盖章前面，裁出来的那块胸口就是旧章。
 #:
 #: 盖章这一步**看着多余**（`generate_character.py` 与 `generate_poses.py`
 #: 生成后自己就盖了），但它保的是两件事：`generate` 被跳过时
@@ -113,6 +115,8 @@ STEPS: tuple[Step, ...] = (
                       "brand/assets/{slug}_pose_wave_nobg.png"),
          costly=True),
     Step("character badge", "scripts/character/stamp_badge.py"),
+    Step("character avatar", "scripts/character/make_avatar.py",
+         outputs=("character/{slug}_avatar.png",)),
     Step("brand backgrounds", "scripts/brand/generate_backgrounds.py",
          outputs=("brand/assets/bg_intro.png", "brand/assets/bg_outro.png"),
          costly=True),
