@@ -316,7 +316,7 @@ def test_a_brand_clip_without_a_mix_still_gets_an_audio_track(tmp_path):
     out = tmp_path / "clip.mp4"
     duration = 2.833
 
-    audio, temporary = brand.ensure_audio(None, out, duration)
+    audio, temporary = brand.ensure_audio([], out, duration)
 
     assert temporary, "补出来的静音轨要标成临时的"
     assert audio.exists(), f"静音轨没写出来：{audio}"
@@ -336,10 +336,28 @@ def test_an_existing_mix_is_used_as_is(tmp_path):
     mix.write_bytes(b"this is not really a wav")
     out = tmp_path / "clip.mp4"
 
-    audio, temporary = brand.ensure_audio(mix, out, 2.833)
+    audio, temporary = brand.ensure_audio([mix], out, 2.833)
 
     assert audio == mix, "成品音轨被换掉了"
     assert not temporary, "成品音轨不该被标成临时的"
+
+
+def test_the_voice_is_used_when_the_mix_is_missing(tmp_path):
+    """**降级链的第二级**：成品混音没有，旁白在，就用旁白。
+
+    降级的顺序是**成品混音（旁白 + 配乐）→ 旁白 → 等长静音**——
+    曲库空着的时候拿不到混音，但旁白是本地的，不该跟着一起丢。
+    """
+    brand = _render_brand()
+    voice = tmp_path / "voice_intro.mp3"
+    voice.write_bytes(b"fake mp3")
+    mix = tmp_path / "intro_mix.wav"          # 不存在
+    out = tmp_path / "clip.mp4"
+
+    audio, temporary = brand.ensure_audio([mix, voice], out, 2.833)
+
+    assert audio == voice, "有旁白时该用旁白"
+    assert not temporary
 
 
 def test_a_rendered_brand_clip_always_carries_an_audio_track(tmp_path,
@@ -402,7 +420,7 @@ def test_a_rendered_brand_clip_always_carries_an_audio_track(tmp_path,
     Image.new("RGBA", (32, 64), (255, 255, 255, 255)).save(char)
     out = tmp_path / "clip.mp4"
 
-    brand.render("intro", bg, char, out, None)
+    brand.render("intro", bg, char, out, [])
 
     muxed = [cmd for cmd in calls
              if any(part.startswith("1:a") for part in cmd)]

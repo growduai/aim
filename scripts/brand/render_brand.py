@@ -463,28 +463,33 @@ def write_silent_wav(path: Path, duration: float,
     return path
 
 
-def ensure_audio(audio_path: Path | None, out_path: Path,
+def ensure_audio(candidates: list[Path], out_path: Path,
                  duration: float) -> tuple[Path, bool]:
-    """准备一条**一定存在**的音轨。返回 `(音轨路径, 是不是临时补的)`。
+    """按候选顺序找一条**能用**的音轨。返回 `(音轨路径, 是不是临时补的)`。
 
-    **成品音轨缺失是降级不是错误**——旁白与配乐都是「现成素材」，
-    没有就该出静音片。但**片子必须带音轨**：
+    **候选的顺序就是降级的顺序**：成品混音（旁白 + 配乐）→ 旁白 →
+    等长静音。
+
+    **成品音轨缺失是降级不是错误**——配乐要联网取，曲库空着的时候
+    拿不到。但**片子必须带音轨**：
 
     - 下游（视频流水线）按「品牌片自带人声 + 配乐」这一路走，
       没有音轨的片子到了下游会把整条流水线带崩，而片子本身没问题；
     - 规格与守卫都按「品牌片有音轨」写——**没音轨的片子不是品牌片**，
       只是一段没声音的视频。
 
-    所以缺音轨时补一段**等长静音**：片子规格一点不变，只是它是静音的。
+    所以一路降级到最后，补一段**等长静音**：片子规格一点不变，
+    只是它是静音的。
     """
-    if audio_path is not None and audio_path.exists():
-        return audio_path, False
+    for candidate in candidates:
+        if candidate is not None and candidate.exists():
+            return candidate, False
     silent = out_path.with_suffix(".silent.wav")
     return write_silent_wav(silent, duration), True
 
 
 def render(which: str, bg_path: Path, char_path: Path, out_path: Path,
-           audio_path: Path | None) -> None:
+           audio_candidates: list[Path]) -> None:
     bg = Image.open(bg_path).convert("RGBA")
     # 铭牌盖章要在把形象读进 cairo 之前
     char_img = stamped_char(char_path)
@@ -518,7 +523,7 @@ def render(which: str, bg_path: Path, char_path: Path, out_path: Path,
 
     # 混入音轨——**一定要有**：没有成品音轨就补一段等长静音。
     duration = FRAMES / FPS
-    audio, temporary = ensure_audio(audio_path, out_path, duration)
+    audio, temporary = ensure_audio(audio_candidates, out_path, duration)
     tmp = out_path.with_suffix(".video.mp4")
     out_path.rename(tmp)
     # 不用 -shortest：AAC 编码器会引入延迟，-shortest 会按音频的结束点
@@ -549,15 +554,18 @@ def main() -> int:
     do_intro = args.intro or not args.outro
     do_outro = args.outro or not args.intro
 
+    # 音轨候选 = 降级的顺序：**成品混音**（旁白 + 配乐）→ **旁白** → 静音。
     jobs = [
         ("intro", ASSETS / "bg_intro.png",
          ASSETS / f"{SLUG}_pose_thumbsup_nobg.png",
          CLIPS / f"{SLUG}_intro_3s_1080p.mp4",
-         BRAND / "audio" / "intro_mix.wav"),
+         [BRAND / "audio" / "intro_mix.wav",
+          BRAND / "audio" / "voice_intro.mp3"]),
         ("outro", ASSETS / "bg_outro.png",
          ASSETS / f"{SLUG}_pose_wave_nobg.png",
          CLIPS / f"{SLUG}_outro_3s_1080p.mp4",
-         BRAND / "audio" / "outro_mix.wav"),
+         [BRAND / "audio" / "outro_mix.wav",
+          BRAND / "audio" / "voice_outro.mp3"]),
     ]
     for which, bg, char, out, audio in jobs:
         if which == "intro" and not do_intro:
@@ -570,7 +578,7 @@ def main() -> int:
                 return 1
         print(f"渲染 {which} …")
         try:
-            render(which, bg, char, out, audio if audio.exists() else None)
+            render(which, bg, char, out, audio)
         except RuntimeError as exc:
             print(f"{which} 没渲成：{exc}", file=sys.stderr)
             return 1
