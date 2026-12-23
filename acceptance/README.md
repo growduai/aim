@@ -24,8 +24,8 @@
 **两套数字都是实测的**（2026-12-23，素材齐的那一列在本机真跑过一遍）：
 
 - **CI·无素材**：把 `models/<slug>/assets/` 挪走再跑一遍，量出真的 skip 数
-  ——`316 passed / 19 skipped`；
-- **本机·素材齐**：素材在位时真跑——`335 passed / 0 skipped`。
+  ——`319 passed / 19 skipped`；
+- **本机·素材齐**：素材在位时真跑——`338 passed / 0 skipped`。
 
 **两套数字**：**本机**跑 `./aim assets build` 把素材生成到本地之后，
 素材相关的用例**真跑**；**CI** 上没有素材（素材不入库），那些用例**跳过**。
@@ -33,14 +33,14 @@
 
 | # | 命令 | 跑的是什么 | Expected（本机·素材齐） | Expected（CI·无素材） |
 | --- | --- | --- | --- | --- |
-| 1 | `python3 -m pytest tests/ -q` | **全套**：模型形状、字体、形象、人格、品牌片、素材入库、**通用性**、**体检逐项结果**、**能力目录**、**运行信封**、**路径只有一处出处** | **335 passed / 0 skipped** | **316 passed / 19 skipped** |
+| 1 | `python3 -m pytest tests/ -q` | **全套**：模型形状、字体、形象、人格、品牌片、素材入库、**通用性**、**体检逐项结果**、**能力目录**、**运行信封**、**路径只有一处出处** | **338 passed / 0 skipped** | **319 passed / 19 skipped** |
 | 2 | `python3 -m pytest tests/test_model.py -q` | 模型契约：形状校验、相对路径基准、`schema` 涨版、**不猜用哪个人**、底板配色、**音色参数的区间** | 26 passed | 26 passed |
 | 3 | `python3 -m pytest tests/test_build_model.py -q` | 收拢确认结论：保留原值、不编身份、坏形状不写、**核心流程（草稿 → model）走通**、**仓里那份实例是工具产出的** | 11 passed | 11 passed |
 | 4 | `python3 -m pytest tests/test_fonts.py -q` | 字体解析：族名解析、缺字探针、hinting 关掉 | 7 passed | 7 passed |
 | 5 | `python3 -m pytest tests/test_voice.py -q` | 音色：替换表、多音字规则、参数取自模型 | 8 passed | 8 passed |
 | 6 | `python3 -m pytest tests/test_character.py -q` | 形象：眼镜规格 ↔ 规范 ↔ prompt、素材位置跟模型一致 | 10 passed | 10 passed |
 | 7 | `python3 -m pytest tests/test_persona.py -q` | 人格：一整段文字、关键词列表已退休、规范 ↔ 模型一致 | 7 passed | 7 passed |
-| 8 | `python3 -m pytest tests/test_brand.py -q` | 品牌片：字体出处与缺字守卫、文案与**底板配色**取自模型 | 15 passed | 15 passed |
+| 8 | `python3 -m pytest tests/test_brand.py -q` | 品牌片：字体出处与缺字守卫、文案与**底板配色**取自模型、**音轨一定有**（缺成品音轨就补等长静音） | 18 passed | 18 passed |
 | 9 | `python3 -m pytest tests/test_assets_are_tracked.py -q` | 素材入库：用户素材不入库、内置字体与授权台账要入库 | 11 passed | 11 passed |
 | 10 | `python3 -m pytest tests/test_brand_scripts.py -q` | 品牌片脚本：脚本只引用模型里声明的素材 | 10 passed | 10 passed |
 | 11 | `python3 -m pytest tests/test_character_assets.py -q` | 形象素材：立绘 / 头像在不在、是不是模型说的那份 | 7 passed | 2 passed / 5 skipped |
@@ -71,7 +71,7 @@
 每条 skip 都带一句原因，不静默跳过。
 
 **本机跑 `./aim assets build` 把素材生成出来，那 19 条就全变真跑**
-（316 + 19 = 335 passed / 0 skipped）。见 [`docs/本地素材回路.md`](../docs/本地素材回路.md)。
+（319 + 19 = 338 passed / 0 skipped）。见 [`docs/本地素材回路.md`](../docs/本地素材回路.md)。
 
 **守卫看的是「条数」，不是「passed / skipped 的拆分」。**
 拆分是**机器状态**：素材生成出来了，那 19 条 skip 就变成 pass——

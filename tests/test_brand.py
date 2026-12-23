@@ -296,6 +296,121 @@ def test_the_brand_windows_file_is_declared():
     assert windows.is_relative_to(_MODEL.base)
 
 
+# ---------------------------------------------------------------- 音轨守卫
+
+
+def test_a_brand_clip_without_a_mix_still_gets_an_audio_track(tmp_path):
+    """**没有成品音轨时，片子也要有音轨。**
+
+    素材缺失是**降级不是错误**——但降级出来的片子仍然是**品牌片**：
+    下游按「品牌片自带人声 + 配乐」这一路走，没音轨的片子到了下游
+    会把整条流水线带崩，而片子本身没问题；规格与守卫也按「品牌片有音轨」
+    写。
+
+    判据：补出来的那条轨**真的是一条轨**——声道、采样率、帧数都对，
+    不是空文件，也不是几十字节的占位。
+    """
+    import wave
+
+    brand = _render_brand()
+    out = tmp_path / "clip.mp4"
+    duration = 2.833
+
+    audio, temporary = brand.ensure_audio(None, out, duration)
+
+    assert temporary, "补出来的静音轨要标成临时的"
+    assert audio.exists(), f"静音轨没写出来：{audio}"
+    with wave.open(str(audio), "rb") as handle:
+        assert handle.getnchannels() == 2, "静音轨不是双声道"
+        assert handle.getsampwidth() == 2, "静音轨不是 16 位"
+        assert handle.getframerate() == 48000, "静音轨不是 48k"
+        assert handle.getnframes() == round(duration * 48000), (
+            "静音轨的长度与片子对不上——拼接时时长会漂"
+        )
+
+
+def test_an_existing_mix_is_used_as_is(tmp_path):
+    """**有成品音轨就用它**，别拿静音把它盖了。"""
+    brand = _render_brand()
+    mix = tmp_path / "intro_mix.wav"
+    mix.write_bytes(b"this is not really a wav")
+    out = tmp_path / "clip.mp4"
+
+    audio, temporary = brand.ensure_audio(mix, out, 2.833)
+
+    assert audio == mix, "成品音轨被换掉了"
+    assert not temporary, "成品音轨不该被标成临时的"
+
+
+def test_a_rendered_brand_clip_always_carries_an_audio_track(tmp_path,
+                                                             monkeypatch):
+    """渲出来的片子**一定带音轨**——哪怕成品音轨没做出来。
+
+    这是上面那条降级规则的**真正落点**：补静音的那一步必须在渲染路径上
+    真的走到，而不是只在函数里写好了没人调。
+
+    判据：把 ffmpeg / ffprobe 换成假的记录命令行的，
+    **混音那一步必须在**（命令行里映射了音轨）。
+    """
+    from PIL import Image
+
+    brand = _render_brand()
+    calls: list[list[str]] = []
+
+    class _FakeStdin:
+        def write(self, data):
+            return len(data)
+
+        def flush(self):
+            return None
+
+        def close(self):
+            return None
+
+    class _FakePopen:
+        def __init__(self, cmd, stdin=None, **kwargs):
+            calls.append(list(cmd))
+            # ffmpeg 会把片子写出来——这里造一个空文件，让后面的
+            # 重命名与帧数校验有东西可动。
+            Path(cmd[-1]).write_bytes(b"fake")
+            self.stdin = _FakeStdin()
+            self.returncode = 0
+
+        def wait(self):
+            return 0
+
+    class _FakeResult:
+        stdout = "2\n"
+        stderr = ""
+        returncode = 0
+
+    def fake_run(cmd, **kwargs):
+        calls.append(list(cmd))
+        return _FakeResult()
+
+    monkeypatch.setattr(brand.subprocess, "Popen", _FakePopen)
+    monkeypatch.setattr(brand.subprocess, "run", fake_run)
+    monkeypatch.setattr(brand, "stamped_char",
+                        lambda path: Image.open(path).convert("RGBA"))
+    monkeypatch.setattr(brand, "FRAMES", 2)
+    monkeypatch.setattr(brand, "W", 64)
+    monkeypatch.setattr(brand, "H", 36)
+
+    bg = tmp_path / "bg.png"
+    Image.new("RGB", (64, 36), (10, 20, 40)).save(bg)
+    char = tmp_path / "char.png"
+    Image.new("RGBA", (32, 64), (255, 255, 255, 255)).save(char)
+    out = tmp_path / "clip.mp4"
+
+    brand.render("intro", bg, char, out, None)
+
+    muxed = [cmd for cmd in calls
+             if any(part.startswith("1:a") for part in cmd)]
+    assert muxed, (
+        f"渲染没有混音这一步——片子出来是**没有音轨**的：{calls}"
+    )
+
+
 # ---------------------------------------------------------------- 缺字守卫
 
 

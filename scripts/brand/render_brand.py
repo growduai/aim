@@ -15,6 +15,10 @@
 为什么不用 H3 视频生成：H3 最短 4 秒，做不出 3 秒以内的片头。
 为什么文字用代码渲染：模型生成的中英文会乱码。
 
+**音轨一定有**：成品音轨（旁白 + 配乐）缺失时补一段**等长静音**
+（`ensure_audio`）——素材缺失是降级不是错误，但**没有音轨的片子
+不是品牌片**，下游接不上。
+
 素材：
   brand/assets/bg_intro.png              AI 背景（深蓝数据中心）
   brand/assets/bg_outro.png              AI 背景（蓝调城市天际线）
@@ -36,6 +40,7 @@ import argparse
 import math
 import subprocess
 import sys
+import wave
 from pathlib import Path
 
 import cairo
@@ -440,6 +445,44 @@ def stamped_char(path: Path) -> Image.Image:
     return Image.open(path).convert("RGBA")
 
 
+def write_silent_wav(path: Path, duration: float,
+                     sample_rate: int = 48000, channels: int = 2) -> Path:
+    """写一段**等长静音**的 wav（纯标准库，不依赖 ffmpeg）。
+
+    **为什么自己写**：ffmpeg 也能造静音（`anullsrc`），但那要多一个进程
+    与一份外部依赖；而这只是一段零——标准库的 `wave` 足够，
+    而且**本仓的 CI 没装 ffmpeg**（守卫要能在 CI 上跑）。
+    """
+    frames = int(round(duration * sample_rate))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as handle:
+        handle.setnchannels(channels)
+        handle.setsampwidth(2)
+        handle.setframerate(sample_rate)
+        handle.writeframes(b"\x00" * (frames * channels * 2))
+    return path
+
+
+def ensure_audio(audio_path: Path | None, out_path: Path,
+                 duration: float) -> tuple[Path, bool]:
+    """准备一条**一定存在**的音轨。返回 `(音轨路径, 是不是临时补的)`。
+
+    **成品音轨缺失是降级不是错误**——旁白与配乐都是「现成素材」，
+    没有就该出静音片。但**片子必须带音轨**：
+
+    - 下游（视频流水线）按「品牌片自带人声 + 配乐」这一路走，
+      没有音轨的片子到了下游会把整条流水线带崩，而片子本身没问题；
+    - 规格与守卫都按「品牌片有音轨」写——**没音轨的片子不是品牌片**，
+      只是一段没声音的视频。
+
+    所以缺音轨时补一段**等长静音**：片子规格一点不变，只是它是静音的。
+    """
+    if audio_path is not None and audio_path.exists():
+        return audio_path, False
+    silent = out_path.with_suffix(".silent.wav")
+    return write_silent_wav(silent, duration), True
+
+
 def render(which: str, bg_path: Path, char_path: Path, out_path: Path,
            audio_path: Path | None) -> None:
     bg = Image.open(bg_path).convert("RGBA")
@@ -473,26 +516,29 @@ def render(which: str, bg_path: Path, char_path: Path, out_path: Path,
     if proc.returncode != 0:
         raise RuntimeError(f"ffmpeg 渲染失败：{out_path}")
 
-    # 混入音轨
-    if audio_path is not None:
-        tmp = out_path.with_suffix(".video.mp4")
-        out_path.rename(tmp)
-        # 不用 -shortest：AAC 编码器会引入延迟，-shortest 会按音频的结束点
-        # 反过来把视频截短（实测 68 帧被截成 64 帧，concat 后时长就漂了）。
-        # 改成按帧数精确截断，音频短则补静音。
-        duration = FRAMES / FPS
-        subprocess.run([
-            "ffmpeg", "-y", "-i", str(tmp), "-i", str(audio_path),
-            "-map", "0:v:0", "-map", "1:a:0",
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-            "-ar", "48000", "-ac", "2",
-            "-af", "apad",
-            "-t", f"{duration:.6f}",
-            "-movflags", "+faststart", str(out_path),
-        ], check=True)
-        tmp.unlink()
+    # 混入音轨——**一定要有**：没有成品音轨就补一段等长静音。
+    duration = FRAMES / FPS
+    audio, temporary = ensure_audio(audio_path, out_path, duration)
+    tmp = out_path.with_suffix(".video.mp4")
+    out_path.rename(tmp)
+    # 不用 -shortest：AAC 编码器会引入延迟，-shortest 会按音频的结束点
+    # 反过来把视频截短（实测 68 帧被截成 64 帧，concat 后时长就漂了）。
+    # 改成按帧数精确截断，音频短则补静音。
+    subprocess.run([
+        "ffmpeg", "-y", "-i", str(tmp), "-i", str(audio),
+        "-map", "0:v:0", "-map", "1:a:0",
+        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+        "-ar", "48000", "-ac", "2",
+        "-af", "apad",
+        "-t", f"{duration:.6f}",
+        "-movflags", "+faststart", str(out_path),
+    ], check=True)
+    tmp.unlink()
+    if temporary:
+        audio.unlink(missing_ok=True)
     verify_frames(out_path, FRAMES)
-    print(f"  → {out_path.name}（{FRAMES} 帧 / {FRAMES / FPS:.3f}s）")
+    print(f"  → {out_path.name}（{FRAMES} 帧 / {FRAMES / FPS:.3f}s"
+          f"{'，静音片' if temporary else ''}）")
 
 
 def main() -> int:
